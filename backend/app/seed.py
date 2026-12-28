@@ -1,4 +1,6 @@
-"""Dados fictícios. Uso: python -m app.seed (depois de `alembic upgrade head`)."""
+"""Dados fictícios do banco. Uso: python -m app.seed (depois de `alembic upgrade head`)."""
+
+from datetime import date, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -6,46 +8,72 @@ from sqlalchemy.orm import Session
 from app.database import SessionLocal
 from app.models import (
     Campo,
-    Cliente,
+    Cartao,
+    Conta,
     NivelAcesso,
     Perfil,
     Permissao,
     PermissaoCampo,
-    Simcard,
-    StatusSimcard,
+    TipoTransacao,
+    Transacao,
     Usuario,
 )
 
 PERMISSOES = {
-    "atendente": {"clientes": ["ver", "criar"], "simcards": ["ver"]},
-    "gerente": {
-        "clientes": ["ver", "criar"],
-        "simcards": ["ver", "liberar"],
+    "titular": {
+        "contas": ["ver"],
+        "transacoes": ["ver", "transferir", "pagar_boleto"],
+        "cartoes": ["ver", "bloquear", "desbloquear"],
+    },
+    "dependente": {
+        "contas": ["ver"],
+        "transacoes": ["ver", "transferir"],
+        "cartoes": ["ver", "bloquear"],
     },
 }
 
 # (nome, rótulo, tipo, sensível)
 CAMPOS = {
-    "clientes": [
+    "contas": [
         ("id", "Código", "numero", False),
-        ("nome", "Nome", "texto", False),
-        ("cpf", "CPF", "texto", True),
-        ("telefone", "Telefone", "texto", True),
-        ("cadastrado_por", "Cadastrado por", "texto", False),
+        ("agencia", "Agência", "texto", False),
+        ("numero", "Conta", "texto", True),
+        ("saldo", "Saldo", "dinheiro", False),
+        ("limite_transferencia", "Limite por transferência", "dinheiro", False),
     ],
-    "simcards": [
+    "transacoes": [
         ("id", "Código", "numero", False),
-        ("iccid", "Número do chip", "texto", True),
-        ("status", "Situação", "opcao", False),
-        ("cliente", "Cliente", "texto", False),
-        ("liberado_por", "Liberado por", "texto", False),
+        ("data", "Data", "data", False),
+        ("tipo", "Tipo", "opcao", False),
+        ("descricao", "Descrição", "texto", False),
+        ("categoria", "Categoria", "texto", False),
+        ("valor", "Valor", "dinheiro", False),
+    ],
+    "cartoes": [
+        ("id", "Código", "numero", False),
+        ("final", "Final do cartão", "texto", False),
+        ("bloqueado", "Bloqueado", "booleano", False),
     ],
 }
 
 # Só as exceções à regra padrão.
-EXCECOES = {"gerente": [("clientes", "cpf"), ("clientes", "telefone"), ("simcards", "iccid")]}
+EXCECOES = {"titular": [("contas", "numero")]}
 
-NOMES = ["Ana Souza", "Bruno Lima", "Carla Dias", "Diego Rocha", "Elisa Melo", "Fábio Nunes"]
+# (dias atrás, tipo, descrição, categoria, valor em centavos)
+EXTRATO = [
+    (26, TipoTransacao.DEPOSITO, "Salário", "Renda", 450000),
+    (22, TipoTransacao.BOLETO, "Conta de luz", "Contas", -18740),
+    (18, TipoTransacao.COMPRA, "Mercado Bom Preço", "Mercado", -32415),
+    (12, TipoTransacao.COMPRA, "Farmácia Central", "Saúde", -6890),
+    (9, TipoTransacao.COMPRA, "Mercado Bom Preço", "Mercado", -21730),
+    (6, TipoTransacao.PIX, "Pix para Léo", "Transferência", -5000),
+    (3, TipoTransacao.COMPRA, "Cinema Estrela", "Lazer", -7200),
+    (1, TipoTransacao.COMPRA, "Padaria da Praça", "Mercado", -2350),
+]
+EXTRATO_DEPENDENTE = [
+    (6, TipoTransacao.PIX, "Pix de Marina", "Transferência", 5000),
+    (2, TipoTransacao.COMPRA, "Lanchonete da Escola", "Alimentação", -1800),
+]
 
 
 def popular(sessao: Session) -> bool:
@@ -77,26 +105,27 @@ def popular(sessao: Session) -> bool:
         )
         for nome, recursos in PERMISSOES.items()
     }
-    atendente = Usuario(nome="Marina (atendente)", perfil=perfis["atendente"])
-    gerente = Usuario(nome="Paulo (gerente)", perfil=perfis["gerente"])
-    sessao.add_all([atendente, gerente])
-
-    status = [StatusSimcard.LIBERADO, StatusSimcard.AGUARDANDO_LIBERACAO]
-    for i, nome in enumerate(NOMES, start=1):
-        # CPFs e telefones propositalmente inválidos: não pertencem a ninguém.
-        cliente = Cliente(
-            nome=nome,
-            cpf=f"000.000.000-{i:02d}",
-            telefone=f"(00) 90000-{i:04d}",
-            cadastrado_por=atendente,
+    titular = Usuario(nome="Marina (titular)", perfil=perfis["titular"])
+    dependente = Usuario(nome="Léo (dependente)", perfil=perfis["dependente"])
+    contas = [
+        (titular, "000001-0", 284350, None, "1234", EXTRATO),
+        (dependente, "000002-0", 12500, 10000, "5678", EXTRATO_DEPENDENTE),
+    ]
+    for dono, numero, saldo, limite, final, extrato in contas:
+        conta = Conta(
+            agencia="0001", numero=numero, saldo_centavos=saldo,
+            limite_transferencia_centavos=limite, titular=dono,
         )
-        chip = Simcard(iccid=f"8900000000000000{i:04d}", status=status[i % 2])
-        if chip.status == StatusSimcard.LIBERADO:
-            chip.liberado_por = gerente
-        cliente.simcards.append(chip)
-        sessao.add(cliente)
-
-    sessao.add_all(Simcard(iccid=f"8900000000000000{i:04d}") for i in range(7, 11))
+        sessao.add(conta)
+        sessao.flush()
+        sessao.add(Cartao(conta_id=conta.id, final=final))
+        sessao.add_all(
+            Transacao(
+                conta_id=conta.id, tipo=tipo, descricao=descricao, categoria=categoria,
+                valor_centavos=valor, data=date.today() - timedelta(days=dias),
+            )
+            for dias, tipo, descricao, categoria, valor in extrato
+        )
     sessao.commit()
     return True
 

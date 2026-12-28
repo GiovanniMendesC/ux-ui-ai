@@ -11,14 +11,9 @@ Dois terminais, a partir da raiz do repositório.
 cd backend
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m uvicorn app.main:app --reload
-```
-
-Criar o banco com os dados fictícios:
-
-```powershell
 .venv\Scripts\alembic upgrade head
 .venv\Scripts\python -m app.seed
+.venv\Scripts\python -m uvicorn app.main:app --reload
 ```
 
 Testes: `.venv\Scripts\python -m pytest`
@@ -30,10 +25,15 @@ Depois de criar ou alterar modelos (ficam em `app/models.py`):
 .venv\Scripts\alembic upgrade head
 ```
 
-### Front-end (http://localhost:5173)
+### Front-end (Expo: site em http://localhost:8081 e app)
 
 ```powershell
 cd frontend
 npm install
-npm run dev
+npm run web
 ```
+
+### No celular (Expo Go, mesma rede Wi-Fi)
+
+Suba o back-end com `--host 0.0.0.0`, rode `npm start` no front e leia o QR code.
+Não há autenticação real: faça isso só em rede confiável e com dados fictícios.

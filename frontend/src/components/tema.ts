@@ -1,0 +1,20 @@
+// Cores tiradas da folha de estilos do modelo "Weather App UI Design" (Figma Community).
+export const cores = {
+  fundo: '#120920',
+  fundoTopo: '#22123A',
+  texto: '#FFFFFF',
+  suave: 'rgba(235, 235, 245, 0.72)',
+  primaria: '#5936B4',
+  primariaEscura: '#362A84',
+  destaque: '#C427FB',
+  clara: '#E0D9FF',
+  solida: '#24153D',
+  vidro: 'rgba(255, 255, 255, 0.08)',
+  borda: 'rgba(255, 255, 255, 0.18)',
+  erro: '#FFB4AB',
+  entrada: '#7EE2A8',
+  saida: '#F27BF5', // magenta: dinheiro saindo
+}
+
+export const espaco = { p: 8, m: 16, g: 24 }
+export const raio = 20

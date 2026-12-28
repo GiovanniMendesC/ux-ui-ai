@@ -1,15 +1,10 @@
+from datetime import date
 from enum import StrEnum
 
 from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-
-
-class StatusSimcard(StrEnum):
-    DISPONIVEL = "disponivel"
-    AGUARDANDO_LIBERACAO = "aguardando_liberacao"
-    LIBERADO = "liberado"
 
 
 class NivelAcesso(StrEnum):
@@ -74,27 +69,43 @@ class Usuario(Base):
     perfil: Mapped[Perfil] = relationship()
 
 
-class Cliente(Base):
-    __tablename__ = "clientes"
+class TipoTransacao(StrEnum):
+    DEPOSITO = "deposito"
+    COMPRA = "compra"
+    PIX = "pix"
+    BOLETO = "boleto"
+
+
+class Conta(Base):
+    __tablename__ = "contas"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    nome: Mapped[str] = mapped_column(String(100))
-    cpf: Mapped[str] = mapped_column(String(14), unique=True)
-    telefone: Mapped[str] = mapped_column(String(20))
-    cadastrado_por_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"))
-    cadastrado_por: Mapped[Usuario] = relationship()
-    simcards: Mapped[list["Simcard"]] = relationship(back_populates="cliente")
+    agencia: Mapped[str] = mapped_column(String(4))
+    numero: Mapped[str] = mapped_column(String(10), unique=True)
+    # Dinheiro sempre em centavos (inteiro), para não haver erro de arredondamento.
+    saldo_centavos: Mapped[int]
+    limite_transferencia_centavos: Mapped[int | None]
+    titular_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), unique=True)
+    titular: Mapped[Usuario] = relationship()
 
 
-class Simcard(Base):
-    __tablename__ = "simcards"
+class Cartao(Base):
+    __tablename__ = "cartoes"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    iccid: Mapped[str] = mapped_column(String(22), unique=True)
-    status: Mapped[StatusSimcard] = mapped_column(
-        Enum(StatusSimcard, native_enum=False, length=30), default=StatusSimcard.DISPONIVEL
-    )
-    cliente_id: Mapped[int | None] = mapped_column(ForeignKey("clientes.id"))
-    cliente: Mapped[Cliente | None] = relationship(back_populates="simcards")
-    liberado_por_id: Mapped[int | None] = mapped_column(ForeignKey("usuarios.id"))
-    liberado_por: Mapped[Usuario | None] = relationship()
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"))
+    # Só os 4 últimos dígitos: o número completo nunca é armazenado.
+    final: Mapped[str] = mapped_column(String(4))
+    bloqueado: Mapped[bool] = mapped_column(default=False)
+
+
+class Transacao(Base):
+    __tablename__ = "transacoes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"), index=True)
+    tipo: Mapped[TipoTransacao] = mapped_column(Enum(TipoTransacao, native_enum=False, length=20))
+    descricao: Mapped[str] = mapped_column(String(100))
+    categoria: Mapped[str] = mapped_column(String(30))
+    valor_centavos: Mapped[int]  # negativo = saída
+    data: Mapped[date]
