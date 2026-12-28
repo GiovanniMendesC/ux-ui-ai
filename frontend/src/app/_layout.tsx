@@ -3,6 +3,7 @@ import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useRef, type ComponentRef } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { AcaoIA } from '@/components/acao-ia'
 import { BarraNavegacao } from '@/components/barra-navegacao'
 import { cores } from '@/components/tema'
 import { ProvedorSessao } from '@/lib/sessao'
@@ -29,9 +30,11 @@ export default function Layout() {
             <Stack.Screen name="transferir" options={{ title: 'Transferir (Pix)' }} />
             <Stack.Screen name="boleto" options={{ title: 'Pagar boleto' }} />
             <Stack.Screen name="cartoes" options={{ title: 'Cartões' }} />
+            <Stack.Screen name="tela/[id]" options={{ title: 'Minha tela' }} />
           </Stack>
         </BlurTargetView>
         <BarraNavegacao alvo={alvo} />
+        <AcaoIA alvo={alvo} />
       </View>
     </ProvedorSessao>
   )

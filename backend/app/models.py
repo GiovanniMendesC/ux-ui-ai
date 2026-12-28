@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import Enum, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, Enum, ForeignKey, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -109,3 +109,17 @@ class Transacao(Base):
     categoria: Mapped[str] = mapped_column(String(30))
     valor_centavos: Mapped[int]  # negativo = saída
     data: Mapped[date]
+
+
+class TelaGerada(Base):
+    """Guarda a definição da tela, não os dados: eles são buscados a cada abertura."""
+
+    __tablename__ = "telas"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    usuario_id: Mapped[int] = mapped_column(ForeignKey("usuarios.id"), index=True)
+    pedido: Mapped[str] = mapped_column(String(300))
+    spec: Mapped[dict] = mapped_column(JSON)
+    provider: Mapped[str] = mapped_column(String(30))
+    gostou: Mapped[bool | None]
+    criada_em: Mapped[datetime] = mapped_column(server_default=func.now())

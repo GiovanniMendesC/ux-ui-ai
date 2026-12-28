@@ -16,8 +16,8 @@ export function Tela({ children, semCabecalho }: { children: ReactNode; semCabec
           style={[
             estilos.conteudo,
             semCabecalho && { paddingTop: margens.top + espaco.m },
-            // Espaço para a barra de navegação não cobrir o fim do conteúdo.
-            { paddingBottom: margens.bottom + 104 },
+            // Espaço para a barra e o botão flutuante não cobrirem o fim do conteúdo.
+            { paddingBottom: margens.bottom + 156 },
           ]}
         >
           {children}

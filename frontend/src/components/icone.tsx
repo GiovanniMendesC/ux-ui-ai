@@ -8,6 +8,8 @@ const DESENHOS = {
   transferir: 'M4 8h14l-4-4 M20 16H6l4 4',
   boleto: 'M4 5v14 M8 5v14 M11 5v14 M15 5v14 M17 5v14 M20 5v14',
   cartao: 'M3 6h18v12H3z M3 10h18 M7 15h4',
+  criar: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z M19 17v4 M17 19h4',
+  fechar: 'M6 6l12 12 M18 6L6 18',
   // Categorias do extrato
   renda: 'M3 7h18v10H3z M12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5 M6 12h.01 M18 12h.01',
   contas: 'M6 3h12v18l-3-2-3 2-3-2-3 2z M9 8h6 M9 12h6',

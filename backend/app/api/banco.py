@@ -80,6 +80,11 @@ def listagem(sessao: Session, usuario: Usuario, recurso: str, registros: list[di
     }
 
 
+@router.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
 @router.get("/usuarios")
 def listar_usuarios(sessao: Session = Depends(get_session)) -> list[dict]:
     """Só para a escolha de perfil do login simulado."""

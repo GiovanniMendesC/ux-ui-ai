@@ -1,8 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.api import banco
-from app.api.routes import router
+from app.api import banco, telas
 
 app = FastAPI(title="UX/UI AI")
 # Só aceita o front (porta 8081) no próprio computador ou na rede local.
@@ -15,5 +14,5 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type", "X-Usuario-Id"],
 )
-app.include_router(router)
 app.include_router(banco.router)
+app.include_router(telas.router)

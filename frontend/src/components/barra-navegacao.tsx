@@ -92,7 +92,7 @@ const estilos = StyleSheet.create({
   },
   item: { flex: 1, alignItems: 'center', gap: 4, minHeight: 48 },
   apertado: { opacity: 0.6 },
-  pilula: { paddingHorizontal: espaco.m, paddingVertical: 2, borderRadius: 14 },
+  pilula: { paddingHorizontal: 12, paddingVertical: 2, borderRadius: 14 },
   pilulaAtiva: { backgroundColor: cores.primaria },
   titulo: { color: cores.suave, fontSize: 12 },
   tituloAtivo: { color: cores.texto, fontWeight: '600' },
