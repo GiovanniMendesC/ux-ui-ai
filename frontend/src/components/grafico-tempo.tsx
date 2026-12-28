@@ -7,7 +7,6 @@ import { corDaCategoria, ordemDaCategoria } from './cores-grafico'
 import { cores, espaco } from './tema'
 import { Texto } from './texto'
 
-const ALTURA = 120
 const FOLGA = 6 // espaço para o ponto da maior semana não ser cortado
 
 type Props = {
@@ -15,6 +14,7 @@ type Props = {
   agrupar: 'semana' | 'mes'
   dados: DadosTempo
   itens: Periodo[]
+  altura?: number
 }
 
 const LADOS = [
@@ -26,7 +26,7 @@ const valorDe = (item: Periodo, chave: string) =>
 
 /** Valor por semana ou mês: colunas, linha, área ou colunas empilhadas por categoria.
  *  Entradas e saídas são sempre duas colunas lado a lado, na mesma escala. */
-export function GraficoTempo({ forma: pedida, agrupar, dados, itens }: Props) {
+export function GraficoTempo({ forma: pedida, agrupar, dados, itens, altura: ALTURA = 120 }: Props) {
   const lados = dados === 'entradas_saidas'
   const forma = lados ? undefined : pedida
   const cor = dados === 'rendimentos' ? cores.entrada : cores.saida
@@ -35,7 +35,7 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens }: Props) {
     1,
   )
   // Um mês de prejuízo fica sem coluna; o valor negativo aparece no texto.
-  const altura = (valor: number) => (Math.max(valor, 0) / maior) * ALTURA
+  const alturaDe = (valor: number) => (Math.max(valor, 0) / maior) * ALTURA
   const [escolhida, setEscolhida] = useState<number>()
   const [largura, setLargura] = useState(0)
   // Sem escolha, destaca a maior; tocar em outra semana mostra o valor dela.
@@ -106,7 +106,7 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens }: Props) {
               onHoverIn={() => setEscolhida(i)}
               style={estilos.alvo}
             >
-              <View style={[estilos.trilho, lados && estilos.lados]}>
+              <View style={[estilos.trilho, { height: ALTURA }, lados && estilos.lados]}>
                 {lados &&
                   LADOS.map((lado) => (
                     <View
@@ -115,7 +115,7 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens }: Props) {
                         estilos.coluna,
                         estilos.meia,
                         {
-                          height: altura(valorDe(item, lado.chave)),
+                          height: alturaDe(valorDe(item, lado.chave)),
                           backgroundColor: lado.cor,
                           opacity: i === indice ? 1 : 0.55,
                         },
@@ -127,7 +127,7 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens }: Props) {
                     style={[
                       estilos.coluna,
                       {
-                        height: altura(item.valor),
+                        height: alturaDe(item.valor),
                         backgroundColor: cor,
                         opacity: i === indice ? 1 : 0.55,
                       },
@@ -139,7 +139,7 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens }: Props) {
                     style={[
                       estilos.coluna,
                       estilos.pilha,
-                      { height: altura(item.valor), opacity: i === indice ? 1 : 0.7 },
+                      { height: alturaDe(item.valor), opacity: i === indice ? 1 : 0.7 },
                     ]}
                   >
                     {categorias.map((categoria) => {
@@ -190,7 +190,6 @@ const estilos = StyleSheet.create({
   colunas: { flexDirection: 'row', gap: 2 },
   alvo: { flex: 1, alignItems: 'center', gap: 4 },
   trilho: {
-    height: ALTURA,
     alignSelf: 'stretch',
     alignItems: 'center',
     justifyContent: 'flex-end',

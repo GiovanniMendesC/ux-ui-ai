@@ -1,14 +1,16 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import { formatar } from '@/lib/dinheiro'
-import type { Grupo } from '@/lib/telas'
+import type { Aparencia, Grupo } from '@/lib/telas'
 import { Cartao } from './cartao'
 import { ItemExtrato } from './item-extrato'
 import { cores, espaco } from './tema'
 import { Texto } from './texto'
 
 /** Um cartão por mês, com os totais à vista. Só o mais recente começa aberto. */
-export function ExtratoPorMes({ titulo, grupos }: { titulo: string; grupos: Grupo[] }) {
+type Props = { titulo: string; grupos: Grupo[]; aparencia?: Aparencia; compacto?: boolean }
+
+export function ExtratoPorMes({ titulo, grupos, aparencia, compacto }: Props) {
   const [abertos, setAbertos] = useState<Record<string, boolean>>({})
 
   return (
@@ -18,7 +20,7 @@ export function ExtratoPorMes({ titulo, grupos }: { titulo: string; grupos: Grup
       {grupos.map((grupo, i) => {
         const aberto = abertos[grupo.rotulo] ?? i === 0
         return (
-          <Cartao key={grupo.rotulo}>
+          <Cartao key={grupo.rotulo} aparencia={aparencia}>
             <Pressable
               role="button"
               aria-expanded={aberto}
@@ -40,7 +42,9 @@ export function ExtratoPorMes({ titulo, grupos }: { titulo: string; grupos: Grup
               )}
             </Pressable>
             {aberto
-              ? grupo.itens.map((item) => <ItemExtrato key={String(item.id)} item={item} />)
+              ? grupo.itens.map((item) => (
+                  <ItemExtrato key={String(item.id)} item={item} compacto={compacto} />
+                ))
               : null}
           </Cartao>
         )

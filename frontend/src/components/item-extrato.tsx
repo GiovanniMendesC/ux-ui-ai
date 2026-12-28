@@ -5,11 +5,25 @@ import { Icone, iconeDaCategoria } from './icone'
 import { cores, espaco } from './tema'
 import { Texto } from './texto'
 
-export function ItemExtrato({ item }: { item: Item }) {
+export function ItemExtrato({ item, compacto }: { item: Item; compacto?: boolean }) {
   const valor = Number(item.valor)
   // Rendimento é do mês inteiro e não tem data.
   const [, mes, dia] = item.data ? String(item.data).split('-') : []
   const cor = valor < 0 ? cores.saida : cores.entrada
+  const sinal = valor > 0 ? '+ ' : ''
+  if (compacto) {
+    return (
+      <View style={estilos.curta}>
+        <Texto variante="suave" numberOfLines={1} style={estilos.descricao}>
+          {item.descricao}
+        </Texto>
+        <Texto style={{ color: cor, fontSize: 14 }}>
+          {sinal}
+          {formatar(valor)}
+        </Texto>
+      </View>
+    )
+  }
   return (
     <View style={estilos.linha}>
       <View style={estilos.icone}>
@@ -25,7 +39,7 @@ export function ItemExtrato({ item }: { item: Item }) {
       </View>
       {/* O sinal acompanha a cor, para não depender só dela. */}
       <Texto style={{ color: cor }}>
-        {valor > 0 ? '+ ' : ''}
+        {sinal}
         {formatar(valor)}
       </Texto>
     </View>
@@ -48,4 +62,5 @@ const estilos = StyleSheet.create({
     backgroundColor: cores.vidro,
   },
   descricao: { flex: 1 },
+  curta: { flexDirection: 'row', gap: espaco.p, paddingVertical: 2 },
 })

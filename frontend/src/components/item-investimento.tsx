@@ -5,9 +5,19 @@ import { Icone } from './icone'
 import { cores, espaco } from './tema'
 import { Texto } from './texto'
 
-export function ItemInvestimento({ item }: { item: Item }) {
+export function ItemInvestimento({ item, compacto }: { item: Item; compacto?: boolean }) {
   const rendimento = item.aplicado != null ? Number(item.valor) - Number(item.aplicado) : undefined
   const [ano, mes, dia] = String(item.vencimento ?? '').split('-')
+  if (compacto) {
+    return (
+      <View style={estilos.curta}>
+        <Texto variante="suave" numberOfLines={1} style={estilos.descricao}>
+          {item.nome}
+        </Texto>
+        <Texto style={{ fontSize: 14 }}>{formatar(Number(item.valor))}</Texto>
+      </View>
+    )
+  }
   return (
     <View style={estilos.linha}>
       <View style={estilos.icone}>
@@ -47,4 +57,5 @@ const estilos = StyleSheet.create({
   },
   descricao: { flex: 1 },
   valores: { alignItems: 'flex-end' },
+  curta: { flexDirection: 'row', gap: espaco.p, paddingVertical: 2 },
 })

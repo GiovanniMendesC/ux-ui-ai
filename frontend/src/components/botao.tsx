@@ -1,9 +1,9 @@
 import { Pressable, StyleSheet, Text } from 'react-native'
 import { cores, espaco, raio } from './tema'
 
-type Props = { titulo: string; onPress: () => void; secundario?: boolean; desativado?: boolean }
+type Props = { titulo: string; onPress: () => void; secundario?: boolean; desativado?: boolean; tom?: string }
 
-export function Botao({ titulo, onPress, secundario, desativado }: Props) {
+export function Botao({ titulo, onPress, secundario, desativado, tom }: Props) {
   return (
     <Pressable
       role="button"
@@ -12,6 +12,7 @@ export function Botao({ titulo, onPress, secundario, desativado }: Props) {
       style={({ pressed }) => [
         estilos.botao,
         secundario && estilos.secundario,
+        tom ? { backgroundColor: `${tom}66`, borderColor: tom } : null,
         (pressed || desativado) && estilos.apagado,
       ]}
     >

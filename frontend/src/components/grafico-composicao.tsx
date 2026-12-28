@@ -6,10 +6,8 @@ import { corDaCategoria, corNaPosicao } from './cores-grafico'
 import { cores, espaco } from './tema'
 import { Texto } from './texto'
 
-const RAIO = 80
-
 /** Caminho de uma fatia; com `interno` maior que zero vira um pedaço de rosca. */
-function fatia(inicio: number, fim: number, interno: number) {
+function fatia(inicio: number, fim: number, interno: number, RAIO: number) {
   const ponto = (fracao: number, raio: number) => {
     const angulo = fracao * 2 * Math.PI - Math.PI / 2 // começa no topo
     return `${RAIO + raio * Math.cos(angulo)} ${RAIO + raio * Math.sin(angulo)}`
@@ -21,10 +19,22 @@ function fatia(inicio: number, fim: number, interno: number) {
     : `${fora} L${RAIO} ${RAIO} Z`
 }
 
-type Props = { fonte: string; forma?: FormaPartes; itens: Parte[] }
+type Props = {
+  fonte: string
+  forma?: FormaPartes
+  itens: Parte[]
+  raio?: number
+  estreito?: boolean // meia largura: a legenda deixa só o nome e o percentual
+}
 
 /** Barra, pizza ou rosca, sempre com legenda que diz o nome, o valor e a fatia. */
-export function GraficoComposicao({ fonte, forma = 'barra', itens }: Props) {
+export function GraficoComposicao({
+  fonte,
+  forma = 'barra',
+  itens,
+  raio: RAIO = 80,
+  estreito,
+}: Props) {
   const total = itens.reduce((soma, i) => soma + i.valor, 0) || 1
   const ids = itens.map((i) => Number(i.chave)).sort((a, b) => a - b)
   const cor = (item: Parte) =>
@@ -63,7 +73,7 @@ export function GraficoComposicao({ fonte, forma = 'barra', itens }: Props) {
               fatias.map(({ item, inicio, fim }) => (
                 <Path
                   key={item.chave}
-                  d={fatia(inicio, fim, interno)}
+                  d={fatia(inicio, fim, interno, RAIO)}
                   fill={cor(item)}
                   stroke={cores.solida}
                   strokeWidth={2}
@@ -78,7 +88,7 @@ export function GraficoComposicao({ fonte, forma = 'barra', itens }: Props) {
           <View style={[estilos.marca, { backgroundColor: cor(item) }]} />
           <Texto style={estilos.nome}>{item.rotulo}</Texto>
           <Texto variante="suave">{Math.round((item.valor / total) * 100)}%</Texto>
-          <Texto>{formatar(item.valor)}</Texto>
+          {estreito ? null : <Texto>{formatar(item.valor)}</Texto>}
         </View>
       ))}
     </View>

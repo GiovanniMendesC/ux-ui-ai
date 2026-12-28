@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { BlocoTela } from '@/components/bloco-tela'
+import { Blocos } from '@/components/bloco-tela'
 import { Botao } from '@/components/botao'
 import { GerenciarTela } from '@/components/gerenciar-tela'
 import { Cartao } from '@/components/cartao'
@@ -46,9 +46,7 @@ export default function TelaDoUsuario() {
               <Texto role="status">{dados.aviso}</Texto>
             </Cartao>
           ) : null}
-          {dados.blocos.map((bloco, i) => (
-            <BlocoTela key={i} bloco={bloco} usuario={usuario} />
-          ))}
+          <Blocos key={`blocos-${dados.id}`} blocos={dados.blocos} usuario={usuario} />
           <Cartao>
             <Texto variante="titulo">O que achou dessa tela?</Texto>
             <View style={estilos.votos}>

@@ -22,13 +22,23 @@ export type Grupo = {
 }
 
 /** Blocos já preenchidos pelo back-end. */
-export type Bloco = { titulo: string } & (
+export type Aparencia = {
+  subtitulo?: string | null
+  largura?: 'inteira' | 'metade'
+  tamanho?: 'compacto' | 'normal' | 'grande'
+  cor?: 'padrao' | 'roxo' | 'rosa' | 'verde' | 'neutro'
+  efeito?: 'vidro' | 'brilho' | 'nenhum'
+}
+export type EstiloLista = 'detalhada' | 'compacta' | 'carrossel'
+
+export type Bloco = { titulo: string } & Aparencia & (
   | { tipo: 'abas'; abas: { titulo: string; blocos: Bloco[] }[] }
   | { tipo: 'resumo'; valor: number; formato: 'dinheiro' | 'numero' }
   | {
       tipo: 'lista'
       fonte: 'transacoes' | 'cartoes' | 'investimentos'
       itens: Item[]
+      estilo?: EstiloLista
       grupos?: Grupo[] // extrato separado por mês; nesse caso `itens` vem vazio
     }
   | { tipo: 'por_categoria'; itens: { categoria: string; valor: number }[] }

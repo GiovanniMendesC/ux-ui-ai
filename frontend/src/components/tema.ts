@@ -16,6 +16,9 @@ export const cores = {
   saida: '#F27BF5', // magenta: dinheiro saindo
 }
 
+// Tons que um cartão pode receber. São fundos translúcidos, para o texto continuar legível.
+export const tons = { roxo: '#8B5CF6', rosa: '#EC4899', verde: '#10B981', neutro: '#9CA3AF' }
+
 export const espaco = { p: 8, m: 16, g: 24 }
 export const raio = 20
 
