@@ -19,3 +19,8 @@ class Base(DeclarativeBase):
             "pk": "pk_%(table_name)s",
         }
     )
+
+
+def get_session():
+    with SessionLocal() as sessao:
+        yield sessao
