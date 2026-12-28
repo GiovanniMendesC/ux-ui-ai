@@ -1,6 +1,12 @@
+from types import SimpleNamespace
+
+from sqlalchemy.orm import Session
+
 from app.main import app
+from app.models import TelaGerada
 from app.services.ai.base import AIProvider
 from app.services.ai.factory import get_ai_provider
+from app.services.ai.gemini_provider import GeminiProvider
 
 TITULAR = {"X-Usuario-Id": "1"}
 DEPENDENTE = {"X-Usuario-Id": "2"}
@@ -28,7 +34,8 @@ def usar_ia(devolve):
 def test_pedido_vira_tela_salva(client):
     tela = criar(client, "quanto gastei com mercado").json()
     total, lista = tela["blocos"]
-    assert total["valor"] == 32415 + 21730 + 2350
+    extrato = client.get("/api/transacoes", headers=TITULAR).json()["itens"]
+    assert total["valor"] == -sum(t["valor"] for t in extrato if t["categoria"] == "Mercado")
     assert {i["categoria"] for i in lista["itens"]} == {"Mercado"}
 
     assert client.get("/api/telas", headers=TITULAR).json()[0]["id"] == tela["id"]
@@ -77,3 +84,208 @@ def test_ia_nao_recebe_valores(client):
     assert "saldo" in texto
     for valor in ("284350", "000001-0", "Mercado Bom Preço", "1234"):
         assert valor not in texto
+
+
+class ClienteFalso:
+    """Imita o cliente do Gemini, sem rede."""
+
+    def __init__(self, texto=None, erro=None):
+        self.texto, self.erro, self.interactions = texto, erro, self
+
+    def create(self, **enviado):
+        self.enviado = enviado
+        if self.erro:
+            raise self.erro
+        return SimpleNamespace(output_text=self.texto)
+
+
+def usar_gemini(cliente):
+    ia = GeminiProvider.__new__(GeminiProvider)  # sem chave nem cliente real
+    ia.cliente = cliente
+    app.dependency_overrides[get_ai_provider] = lambda: ia
+
+
+def test_gemini_monta_tela(client):
+    cliente = ClienteFalso(
+        '{"titulo": "Saldo", "blocos": [{"tipo": "resumo", "titulo": "Saldo", "medida": "saldo"}]}'
+    )
+    usar_gemini(cliente)
+    assert criar(client, "meu saldo").json()["blocos"][0]["valor"] == 284350
+    assert cliente.enviado["store"] is False
+    assert "284350" not in cliente.enviado["input"]
+    assert "oneOf" not in str(cliente.enviado["response_format"])
+
+
+def test_gemini_respostas_ruins(client):
+    for texto, status in (('{"titulo": "x", "blocos": []}', 422), ("não é json", 502)):
+        usar_gemini(ClienteFalso(texto))
+        assert criar(client, "conte uma piada").status_code == status
+
+
+def test_gemini_fora_do_ar(client):
+    usar_gemini(ClienteFalso(erro=ConnectionError("sem rede")))
+    resposta = criar(client, "meu saldo")
+    assert resposta.status_code == 503
+    assert "sem rede" not in resposta.text
+
+
+def test_tela_de_investimentos(client):
+    total, lista = criar(client, "meus investimentos").json()["blocos"]
+    assert total["valor"] == 534210 + 318745 + 194380 + 83120
+    assert len(lista["itens"]) == 4
+    assert criar(client, "meus investimentos", DEPENDENTE).status_code == 422
+    contexto = usar_ia({"titulo": "x", "blocos": [
+        {"tipo": "lista", "titulo": "y", "fonte": "investimentos"}
+    ]})
+    assert criar(client, "investimentos", DEPENDENTE).status_code == 403
+    assert "investimentos" not in contexto["recursos"]
+
+
+def test_graficos(client):
+    blocos = criar(client, "gráfico dos meus gastos por mês").json()["blocos"]
+    por_tipo = {b["tipo"]: b for b in blocos}
+    colunas, composicao = por_tipo["colunas"], por_tipo["composicao"]
+    assert composicao["fonte"] == "gastos"  # o front usa para escolher as cores
+    total = sum(i["valor"] for i in composicao["itens"])
+    assert colunas["agrupar"] == "mes" and len(colunas["itens"]) == 6
+    assert total >= sum(i["valor"] for i in composicao["itens"][:1]) > 0
+
+
+def test_composicao_de_investimentos_exige_permissao(client):
+    usar_ia({"titulo": "x", "blocos": [
+        {"tipo": "composicao", "titulo": "y", "fonte": "investimentos"}
+    ]})
+    assert criar(client, "gráfico", DEPENDENTE).status_code == 403
+    assert len(criar(client, "gráfico").json()["blocos"][0]["itens"]) == 4
+
+
+def test_formas_de_grafico(client):
+    blocos = criar(client, "gráfico de área e pizza").json()["blocos"]
+    por_tipo = {b["tipo"]: b for b in blocos}
+    assert por_tipo["colunas"]["forma"] == "area"
+    assert por_tipo["composicao"]["forma"] == "pizza"
+    for semana in por_tipo["colunas"]["itens"]:
+        assert semana["valor"] == sum(p["valor"] for p in semana["partes"])
+
+
+def test_gasto_por_cartao(client):
+    bloco = criar(client, "quanto gastei em cada cartão").json()["blocos"][0]
+    assert bloco["fonte"] == "cartoes"
+    assert {i["rotulo"] for i in bloco["itens"]} == {"Cartão final 1234", "Cartão final 9012"}
+    extrato = client.get("/api/transacoes", headers=TITULAR).json()["itens"]
+    assert sum(i["valor"] for i in bloco["itens"]) == -sum(
+        t["valor"] for t in extrato if t["cartao"]
+    )
+
+
+def test_aviso_do_que_ficou_de_fora(client):
+    saldo = {"tipo": "resumo", "titulo": "Saldo", "medida": "saldo"}
+    usar_ia({"titulo": "x", "aviso": "Ainda não mostro metas.", "blocos": [saldo]})
+    assert criar(client, "saldo e metas").json()["aviso"] == "Ainda não mostro metas."
+    usar_ia({"titulo": "x", "blocos": [saldo, {"tipo": "atalho", "titulo": "b", "destino": "boleto"}]})
+    assert "perfil" in criar(client, "pagar", DEPENDENTE).json()["aviso"]
+
+
+def test_gemini_explica_quando_nao_da(client):
+    usar_gemini(ClienteFalso('{"titulo": "x", "aviso": "Ainda não mostro metas.", "blocos": []}'))
+    resposta = criar(client, "minhas metas")
+    assert (resposta.status_code, resposta.json()["detail"]) == (422, "Ainda não mostro metas.")
+
+
+def test_extrato_por_mes_com_rendimentos(client):
+    pedido = "extrato separado por mês com rendimento dos investimentos"
+    lista, entradas, rendimento = criar(client, pedido).json()["blocos"]
+    grupos = lista["grupos"]
+    assert len(grupos) >= 6
+    for grupo in grupos:
+        normais = [i for i in grupo["itens"] if i["categoria"] != "Investimentos"]
+        assert grupo["entradas"] == sum(i["valor"] for i in normais if i["valor"] > 0)
+        assert grupo["saidas"] == -sum(i["valor"] for i in normais if i["valor"] < 0)
+    assert entradas["dados"] == "entradas_saidas"
+    assert {p["chave"] for p in entradas["itens"][-1]["partes"]} <= {"Entradas", "Saídas"}
+    # a soma dos meses é o resultado acumulado que a tela de investimentos mostra
+    investimentos = client.get("/api/investimentos", headers=TITULAR).json()["itens"]
+    acumulado = sum(i["valor"] - i["aplicado"] for i in investimentos)
+    assert sum(g["rendimento"] or 0 for g in grupos) == acumulado
+    assert sum(i["valor"] for i in rendimento["itens"]) == acumulado
+
+
+def test_rendimentos_exigem_permissao(client):
+    usar_ia(
+        {
+            "titulo": "x",
+            "blocos": [
+                {"tipo": "lista", "titulo": "y", "fonte": "transacoes",
+                 "agrupar": "mes", "rendimentos": True},
+                {"tipo": "colunas", "titulo": "z", "dados": "rendimentos"},
+            ],
+        }
+    )
+    tela = criar(client, "extrato", DEPENDENTE).json()
+    (lista,) = tela["blocos"]
+    assert tela["aviso"]
+    assert all(g["rendimento"] is None for g in lista["grupos"])
+    assert not any(i["categoria"] == "Investimentos" for g in lista["grupos"] for i in g["itens"])
+
+
+def test_excluir_tela(client):
+    tela = criar(client, "meu saldo").json()["id"]
+    assert client.delete(f"/api/telas/{tela}", headers=DEPENDENTE).status_code == 404
+    assert client.delete(f"/api/telas/{tela}", headers=TITULAR).status_code == 204
+    assert client.get(f"/api/telas/{tela}", headers=TITULAR).status_code == 404
+    assert client.get("/api/telas", headers=TITULAR).json() == []
+
+
+def test_editar_cria_nova_versao(client, engine):
+    antiga = criar(client, "meu saldo").json()["id"]
+    nova = client.post(
+        "/api/telas",
+        json={"pedido": "inclua meus cartões", "editar": True, "tela_aberta": {"tela_id": antiga}},
+        headers=TITULAR,
+    ).json()
+    assert [b["tipo"] for b in nova["blocos"]][:2] == ["resumo", "lista"]
+    assert [t["id"] for t in client.get("/api/telas", headers=TITULAR).json()] == [nova["id"]]
+    with Session(engine) as sessao:  # a antiga continua guardada para a avaliação
+        assert sessao.get(TelaGerada, nova["id"]).origem_id == antiga
+        assert sessao.get(TelaGerada, antiga).excluida
+
+
+def test_ia_sabe_qual_tela_esta_aberta(client):
+    contexto = usar_ia({"titulo": "x", "blocos": []})
+    pedido = {"pedido": "melhore essa tela", "tela_aberta": {"rota": "/"}}
+    client.post("/api/telas", json=pedido, headers=DEPENDENTE)
+    aberta = contexto["tela_aberta"]
+    assert aberta["titulo"] == "Início"
+    # o dependente não paga boleto: o atalho não vai para a IA
+    assert "boleto" not in str(aberta)
+    assert "12500" not in str(contexto)
+
+
+def test_abas(client):
+    (abas,) = criar(client, "saldo e cartões em abas").json()["blocos"]
+    assert abas["tipo"] == "abas" and len(abas["abas"]) >= 2
+    assert abas["abas"][0]["blocos"][0]["valor"] == 284350
+
+
+def test_abas_respeitam_permissoes(client):
+    investido = {"tipo": "resumo", "titulo": "i", "medida": "investido"}
+    saldo = {"tipo": "resumo", "titulo": "s", "medida": "saldo"}
+    abas = [{"titulo": "a", "blocos": [saldo]}, {"titulo": "b", "blocos": [investido]}]
+    usar_ia({"titulo": "x", "blocos": [{"tipo": "abas", "titulo": "y", "abas": abas}]})
+    tela = criar(client, "resumo", DEPENDENTE).json()
+    assert [a["titulo"] for a in tela["blocos"][0]["abas"]] == ["a"]
+    assert tela["aviso"]
+
+
+def test_excessos_da_ia_sao_ajustados(client):
+    lista = {"tipo": "lista", "titulo": "t" * 90, "fonte": "transacoes", "limite": 100}
+    abas = [{"titulo": "a", "blocos": [lista] * 8}, {"titulo": "vazia", "blocos": []}]
+    usar_ia({"titulo": "x", "blocos": [{"tipo": "abas", "titulo": "y", "abas": abas}] + [lista] * 12})
+    resposta = criar(client, "tudo")
+    assert resposta.status_code == 201
+    blocos = resposta.json()["blocos"]
+    assert len(blocos) == 10
+    (aba,) = blocos[0]["abas"]
+    assert len(aba["blocos"]) == 6
+    assert len(blocos[1]["titulo"]) == 60
+

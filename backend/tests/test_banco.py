@@ -37,6 +37,7 @@ def test_campo_fora_do_catalogo_ou_oculto_nao_sai(engine):
 def test_cada_um_ve_so_a_propria_conta(client):
     extrato = client.get("/api/transacoes", headers=DEPENDENTE).json()["itens"]
     assert [t["descricao"] for t in extrato] == ["Lanchonete da Escola", "Pix de Marina"]
+    assert [t["cartao"] for t in extrato] == ["5678", None]
 
 
 def test_transferencia_debita_e_entra_no_extrato(client):
@@ -75,3 +76,10 @@ def test_dependente_bloqueia_mas_nao_desbloqueia(client):
 
 def test_usuario_desconhecido(client):
     assert client.get("/api/conta", headers={"X-Usuario-Id": "99"}).status_code == 401
+
+
+def test_investimentos_so_para_quem_tem_permissao(client):
+    itens = client.get("/api/investimentos", headers=TITULAR).json()["itens"]
+    assert [i["nome"] for i in itens][0] == "CDB Banco Modelo"
+    assert client.get("/api/investimentos", headers=DEPENDENTE).status_code == 403
+    assert "investimentos" not in client.get("/api/permissoes", headers=DEPENDENTE).json()

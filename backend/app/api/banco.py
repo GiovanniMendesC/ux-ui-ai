@@ -8,7 +8,15 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from app.database import get_session
-from app.models import Campo, Cartao, Conta, TipoTransacao, Transacao, Usuario
+from app.models import (
+    Campo,
+    Cartao,
+    Conta,
+    Investimento,
+    TipoTransacao,
+    Transacao,
+    Usuario,
+)
 from app.services.permissoes import campos_visiveis, filtrar, pode
 
 router = APIRouter(prefix="/api")
@@ -59,11 +67,23 @@ def dados_transacao(t: Transacao) -> dict:
         "descricao": t.descricao,
         "categoria": t.categoria,
         "valor": t.valor_centavos,
+        "cartao": t.cartao.final if t.cartao else None,
     }
 
 
 def dados_cartao(c: Cartao) -> dict:
     return {"id": c.id, "final": c.final, "bloqueado": c.bloqueado}
+
+
+def dados_investimento(i: Investimento) -> dict:
+    return {
+        "id": i.id,
+        "nome": i.nome,
+        "tipo": i.tipo,
+        "aplicado": i.aplicado_centavos,
+        "valor": i.valor_centavos,
+        "vencimento": i.vencimento.isoformat() if i.vencimento else None,
+    }
 
 
 def listagem(sessao: Session, usuario: Usuario, recurso: str, registros: list[dict]) -> dict:
@@ -92,6 +112,31 @@ def listar_usuarios(sessao: Session = Depends(get_session)) -> list[dict]:
         {"id": u.id, "nome": u.nome}
         for u in sessao.scalars(select(Usuario).order_by(Usuario.id))
     ]
+
+
+@router.get("/permissoes")
+def ver_permissoes(usuario: Usuario = Depends(usuario_atual)) -> dict[str, list[str]]:
+    """O que o perfil pode fazer: o front usa para montar a navegação."""
+    permissoes: dict[str, list[str]] = {}
+    for p in usuario.perfil.permissoes:
+        permissoes.setdefault(p.recurso, []).append(p.acao)
+    return permissoes
+
+
+@router.get("/investimentos")
+def listar_investimentos(
+    usuario: Usuario = Depends(exigir("investimentos", "ver")),
+    sessao: Session = Depends(get_session),
+) -> dict:
+    conta = conta_do_usuario(sessao, usuario)
+    investimentos = sessao.scalars(
+        select(Investimento)
+        .where(Investimento.conta_id == conta.id)
+        .order_by(Investimento.valor_centavos.desc())
+    )
+    return listagem(
+        sessao, usuario, "investimentos", [dados_investimento(i) for i in investimentos]
+    )
 
 
 @router.get("/conta")

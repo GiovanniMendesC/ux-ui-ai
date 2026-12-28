@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from enum import StrEnum
 
-from sqlalchemy import JSON, Enum, ForeignKey, String, UniqueConstraint, func
+from sqlalchemy import JSON, Enum, ForeignKey, String, UniqueConstraint, false, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -109,6 +109,34 @@ class Transacao(Base):
     categoria: Mapped[str] = mapped_column(String(30))
     valor_centavos: Mapped[int]  # negativo = saída
     data: Mapped[date]
+    # Só compras no cartão preenchem; Pix, boleto e depósito não têm.
+    cartao_id: Mapped[int | None] = mapped_column(ForeignKey("cartoes.id"))
+    cartao: Mapped["Cartao | None"] = relationship()
+
+
+class Investimento(Base):
+    __tablename__ = "investimentos"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"), index=True)
+    nome: Mapped[str] = mapped_column(String(60))
+    tipo: Mapped[str] = mapped_column(String(30))
+    aplicado_centavos: Mapped[int]
+    valor_centavos: Mapped[int]  # quanto vale hoje
+    vencimento: Mapped[date | None]  # vazio: pode resgatar a qualquer momento
+
+
+class Rendimento(Base):
+    """Quanto um investimento rendeu (ou perdeu) em cada mês."""
+
+    __tablename__ = "rendimentos"
+    __table_args__ = (UniqueConstraint("investimento_id", "mes"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    investimento_id: Mapped[int] = mapped_column(ForeignKey("investimentos.id"))
+    mes: Mapped[date]  # sempre o dia 1
+    valor_centavos: Mapped[int]
+    investimento: Mapped[Investimento] = relationship()
 
 
 class TelaGerada(Base):
@@ -123,3 +151,6 @@ class TelaGerada(Base):
     provider: Mapped[str] = mapped_column(String(30))
     gostou: Mapped[bool | None]
     criada_em: Mapped[datetime] = mapped_column(server_default=func.now())
+    # Excluir e editar não apagam: o pedido e o voto continuam valendo para a avaliação.
+    excluida: Mapped[bool] = mapped_column(default=False, server_default=false())
+    origem_id: Mapped[int | None] = mapped_column(ForeignKey("telas.id"))  # versão anterior

@@ -5,6 +5,10 @@ class PedidoNaoEntendido(Exception):
     """A IA não conseguiu transformar o pedido em tela."""
 
 
+class IAIndisponivel(Exception):
+    """A IA não pôde ser consultada. A mensagem é mostrada ao usuário."""
+
+
 class AIProvider(ABC):
     """Contrato que qualquer IA (externa ou local) precisa cumprir."""
 

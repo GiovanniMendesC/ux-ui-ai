@@ -7,6 +7,8 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_session
 from app.main import app
 from app.seed import popular
+from app.services.ai.factory import get_ai_provider
+from app.services.ai.mock_provider import MockProvider
 
 
 @pytest.fixture
@@ -27,5 +29,6 @@ def client(engine):
             yield sessao
 
     app.dependency_overrides[get_session] = sessao_de_teste
+    app.dependency_overrides[get_ai_provider] = MockProvider  # testes nunca chamam a API
     yield TestClient(app)
     app.dependency_overrides.clear()

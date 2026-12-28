@@ -18,6 +18,10 @@ python -m venv .venv
 
 Testes: `.venv\Scripts\python -m pytest`
 
+#### IA das telas
+
+Por padrão a IA é simulada (palavras-chave). Para usar o Gemini, copie `backend/.env.example` para `backend/.env`, preencha `GEMINI_API_KEY` (chave do Google AI Studio), troque para `AI_PROVIDER=gemini` e reinicie o back-end. Na camada gratuita o Google pode usar e revisar o que é enviado: não digite dados pessoais nos pedidos.
+
 Depois de criar ou alterar modelos (ficam em `app/models.py`):
 
 ```powershell
