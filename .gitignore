@@ -1,0 +1,14 @@
+# Python
+.venv/
+__pycache__/
+.pytest_cache/
+
+# Segredos e dados locais
+.env
+*.db
+*.sqlite3
+uploads/
+
+# Node
+node_modules/
+dist/
