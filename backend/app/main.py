@@ -1,11 +1,24 @@
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import banco, telas
+from app.database import SessionLocal
+from app.declaracao import BANCO
+from motor_telas.declaracao import sincronizar
 from motor_telas.ia.base import IAIndisponivel
 
-app = FastAPI(title="UX/UI AI")
+@asynccontextmanager
+async def ao_subir(_: FastAPI):
+    # Permissões e catálogo seguem sempre a declaração do app.
+    with SessionLocal() as sessao:
+        sincronizar(sessao, BANCO)
+    yield
+
+
+app = FastAPI(title="UX/UI AI", lifespan=ao_subir)
 # Só aceita o front (porta 8081) no próprio computador ou na rede local.
 app.add_middleware(
     CORSMiddleware,

@@ -1,7 +1,12 @@
 # Declaração do app (desenho aprovado)
 
 Cada app descreve **o que existe nele**. A biblioteca usa essa descrição para saber o que a IA
-pode montar, o que cada perfil vê e como buscar os dados. Nada aqui está implementado.
+pode montar, o que cada perfil vê e como buscar os dados.
+
+**Andamento.** Implementado (passo 2a): campos anotados, recursos, ações (só o nome) e perfis, em
+`pacotes/motor/motor_telas/declaracao.py` e `backend/app/declaracao.py`. As tabelas de acesso são
+uma cópia da declaração, refeita quando o servidor sobe. O resto deste documento ainda é desenho:
+`buscar`, rótulos das ações, `papel`, `opcoes`, as consultas e a edição por partes.
 
 Regra: o app importa a biblioteca; a biblioteca não conhece nenhum app.
 
@@ -55,16 +60,19 @@ A biblioteca lê nome e tipo do modelo de dados. O app só anota o que não dá 
 
 ```python
 class Transacao(Base):
-    data: Mapped[date] = campo("Data")
-    descricao: Mapped[str] = campo("Descrição", papel="titulo")
-    categoria: Mapped[str] = campo("Categoria", opcoes=CATEGORIAS, papel="icone")
-    valor_centavos: Mapped[int] = campo("Valor", nome="valor", tipo="dinheiro", papel="valor")
+    data: Mapped[date] = campo("Data", sensivel=False)
+    descricao: Mapped[str] = campo("Descrição", sensivel=False, papel="titulo")
+    categoria: Mapped[str] = campo("Categoria", sensivel=False, opcoes=CATEGORIAS, papel="icone")
+    valor_centavos: Mapped[int] = campo(
+        "Valor", sensivel=False, nome="valor", tipo="dinheiro", papel="valor"
+    )
     conta_id: Mapped[int] = mapped_column(ForeignKey("contas.id"))  # sem anotação: invisível
 ```
 
 - **Campo sem anotação não existe para a biblioteca.** Esquecer esconde, não vaza.
 - **Um teste falha** quando há coluna sem anotação e fora da lista de ignoradas, para a decisão
-  não passar despercebida. Todo campo anotado diz se é sensível (o padrão dos exemplos é não).
+  não passar despercebida. Chaves estrangeiras são ignoradas sozinhas. Dizer se o campo é sensível é
+  obrigatório.
 - **App que lê de uma API** em vez do banco: a mesma ideia, a partir da descrição da API.
 - **Campos criados em funcionamento** (pelo cliente, por exemplo): a declaração é montada a cada
   pedido. Tela salva que use um campo removido perde o bloco e mostra um aviso.

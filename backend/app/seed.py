@@ -5,70 +5,20 @@ from datetime import date, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from motor_telas.declaracao import sincronizar
+
 from app.database import SessionLocal
+from app.declaracao import BANCO
 from app.models import (
-    Campo,
     Cartao,
     Conta,
     Investimento,
-    NivelAcesso,
     Perfil,
-    Permissao,
-    PermissaoCampo,
     Rendimento,
     TipoTransacao,
     Transacao,
     Usuario,
 )
-
-PERMISSOES = {
-    "titular": {
-        "contas": ["ver"],
-        "transacoes": ["ver", "transferir", "pagar_boleto"],
-        "cartoes": ["ver", "bloquear", "desbloquear"],
-        "investimentos": ["ver"],
-    },
-    "dependente": {
-        "contas": ["ver"],
-        "transacoes": ["ver", "transferir"],
-        "cartoes": ["ver", "bloquear"],
-    },
-}
-
-# (nome, rótulo, tipo, sensível)
-CAMPOS = {
-    "contas": [
-        ("id", "Código", "numero", False),
-        ("agencia", "Agência", "texto", False),
-        ("numero", "Conta", "texto", True),
-        ("saldo", "Saldo", "dinheiro", False),
-        ("limite_transferencia", "Limite por transferência", "dinheiro", False),
-    ],
-    "transacoes": [
-        ("id", "Código", "numero", False),
-        ("data", "Data", "data", False),
-        ("tipo", "Tipo", "opcao", False),
-        ("descricao", "Descrição", "texto", False),
-        ("categoria", "Categoria", "texto", False),
-        ("valor", "Valor", "dinheiro", False),
-    ],
-    "cartoes": [
-        ("id", "Código", "numero", False),
-        ("final", "Final do cartão", "texto", False),
-        ("bloqueado", "Bloqueado", "booleano", False),
-    ],
-    "investimentos": [
-        ("id", "Código", "numero", False),
-        ("nome", "Investimento", "texto", False),
-        ("tipo", "Tipo", "texto", False),
-        ("aplicado", "Valor aplicado", "dinheiro", False),
-        ("valor", "Valor atual", "dinheiro", False),
-        ("vencimento", "Vencimento", "data", False),
-    ],
-}
-
-# Só as exceções à regra padrão.
-EXCECOES = {"titular": [("contas", "numero")]}
 
 # (dias atrás, tipo, descrição, categoria, valor em centavos)
 EXTRATO = [
@@ -98,15 +48,8 @@ INVESTIMENTOS = [
 
 def _criar_investimentos(sessao: Session) -> bool:
     """Separado para completar um banco criado antes de existirem investimentos."""
-    if sessao.scalar(select(Campo).where(Campo.recurso == "investimentos").limit(1)):
+    if sessao.scalar(select(Investimento).limit(1)):
         return False
-    sessao.add_all(
-        Campo(recurso="investimentos", nome=nome, rotulo=rotulo, tipo=tipo, sensivel=sensivel)
-        for nome, rotulo, tipo, sensivel in CAMPOS["investimentos"]
-    )
-    titular = sessao.scalars(select(Perfil).where(Perfil.nome == "titular")).one()
-    if not any(p.recurso == "investimentos" for p in titular.permissoes):
-        titular.permissoes.append(Permissao(recurso="investimentos", acao="ver"))
     conta = sessao.scalars(select(Conta).where(Conta.numero == "000001-0")).one()
     sessao.add_all(
         Investimento(
@@ -179,12 +122,8 @@ def _dia_do_mes(meses_atras: int, dia: int) -> date:
 
 def _completar_historico(sessao: Session) -> bool:
     """Liga as compras a cartões e cria os meses anteriores, sem apagar nada."""
-    filtro = (Campo.recurso == "transacoes") & (Campo.nome == "cartao")
-    if sessao.scalar(select(Campo).where(filtro)):
+    if sessao.scalar(select(Transacao).where(Transacao.cartao_id.is_not(None)).limit(1)):
         return False
-    sessao.add(
-        Campo(recurso="transacoes", nome="cartao", rotulo="Cartão", tipo="texto", sensivel=False)
-    )
 
     for conta in sessao.scalars(select(Conta).order_by(Conta.id)).all():
         cartoes = list(
@@ -225,43 +164,18 @@ def _completar_historico(sessao: Session) -> bool:
 
 
 def popular(sessao: Session) -> bool:
-    """Insere o que faltar do cenário, sem alterar o que já existe."""
-    if sessao.scalar(select(Perfil).limit(1)):
+    """Aplica a declaração do app e insere os dados que faltarem, sem alterar os existentes."""
+    acesso_mudou = sincronizar(sessao, BANCO)
+    if sessao.scalar(select(Usuario).limit(1)):
         # lista, e não `or`: os três precisam rodar
-        return any(
-            [
-                _criar_investimentos(sessao),
-                _completar_historico(sessao),
-                _criar_rendimentos(sessao),
-            ]
-        )
+        criados = [
+            _criar_investimentos(sessao),
+            _completar_historico(sessao),
+            _criar_rendimentos(sessao),
+        ]
+        return acesso_mudou or any(criados)
 
-    campos = {
-        (recurso, nome): Campo(
-            recurso=recurso, nome=nome, rotulo=rotulo, tipo=tipo, sensivel=sensivel
-        )
-        for recurso, lista in CAMPOS.items()
-        if recurso != "investimentos"
-        for nome, rotulo, tipo, sensivel in lista
-    }
-    sessao.add_all(campos.values())
-
-    perfis = {
-        nome: Perfil(
-            nome=nome,
-            permissoes=[
-                Permissao(recurso=recurso, acao=acao)
-                for recurso, acoes in recursos.items()
-                if recurso != "investimentos"
-                for acao in acoes
-            ],
-            excecoes=[
-                PermissaoCampo(campo=campos[chave], nivel=NivelAcesso.TOTAL)
-                for chave in EXCECOES.get(nome, [])
-            ],
-        )
-        for nome, recursos in PERMISSOES.items()
-    }
+    perfis = {p.nome: p for p in sessao.scalars(select(Perfil))}
     titular = Usuario(nome="Marina (titular)", perfil=perfis["titular"])
     dependente = Usuario(nome="Léo (dependente)", perfil=perfis["dependente"])
     contas = [

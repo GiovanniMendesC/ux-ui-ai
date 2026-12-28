@@ -29,6 +29,12 @@ Testes: `.venv\Scripts\python -m pytest`
 
 Por padrão a IA é simulada (palavras-chave). Para usar o Gemini, copie `backend/.env.example` para `backend/.env`, preencha `GEMINI_API_KEY` (chave do Google AI Studio), troque para `AI_PROVIDER=gemini` e reinicie o back-end. Na camada gratuita o Google pode usar e revisar o que é enviado: não digite dados pessoais nos pedidos.
 
+#### Campos e permissões
+
+O que a IA pode usar e o que cada perfil vê é declarado em `app/models.py` (`campo(...)`) e
+`app/declaracao.py`. Coluna sem `campo(...)` é invisível, e um teste falha até ela ser classificada.
+A declaração é aplicada quando o back-end sobe: alterar permissões direto no banco não dura.
+
 Depois de criar ou alterar modelos (ficam em `app/models.py`):
 
 ```powershell
