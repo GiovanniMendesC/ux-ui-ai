@@ -9,7 +9,10 @@ _lancamentos = {"tipo": "lista", "titulo": "Lançamentos", "fonte": "transacoes"
 
 
 def _atalho(destino: str, titulo: str) -> dict:
-    return {"tipo": "atalho", "titulo": titulo, "destino": destino}
+    return {
+        "tipo": "atalho", "titulo": titulo, "destino": destino,
+        "largura": "metade", "tamanho": "compacto",
+    }
 
 
 # rota do app -> (nome, blocos equivalentes)

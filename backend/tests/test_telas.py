@@ -114,6 +114,8 @@ def test_gemini_monta_tela(client):
     assert cliente.enviado["store"] is False
     assert "284350" not in cliente.enviado["input"]
     assert "oneOf" not in str(cliente.enviado["response_format"])
+    campos = list(cliente.enviado["response_format"]["schema"]["$defs"]["Composicao"]["properties"])
+    assert campos.index("fonte") < campos.index("forma") < campos.index("largura")
 
 
 def test_gemini_respostas_ruins(client):
@@ -288,4 +290,69 @@ def test_excessos_da_ia_sao_ajustados(client):
     (aba,) = blocos[0]["abas"]
     assert len(aba["blocos"]) == 6
     assert len(blocos[1]["titulo"]) == 60
+
+
+def test_aparencia_dos_blocos(client):
+    saldo = criar(client, "saldo verde lado a lado").json()["blocos"][0]
+    assert (saldo["cor"], saldo["largura"], saldo["efeito"]) == ("verde", "metade", "vidro")
+
+
+def test_lista_e_numero_grande_ocupam_a_largura_toda(client):
+    largo = {"largura": "metade", "tamanho": "grande"}
+    usar_ia(
+        {
+            "titulo": "x",
+            "blocos": [
+                {"tipo": "resumo", "titulo": "s", "medida": "saldo"} | largo,
+                {"tipo": "lista", "titulo": "l", "fonte": "cartoes", "largura": "metade",
+                 "estilo": "carrossel"},
+            ],
+        }
+    )
+    resumo, lista = criar(client, "tela").json()["blocos"]
+    assert resumo["largura"] == lista["largura"] == "inteira"
+    assert lista["estilo"] == "carrossel"
+
+
+def test_cor_fora_do_tema_e_recusada(client):
+    usar_ia({"titulo": "x", "blocos": [{"tipo": "resumo", "titulo": "s", "medida": "saldo",
+                                        "cor": "#ff0000"}]})
+    assert criar(client, "tela").status_code == 502
+
+
+def test_bloco_com_defeito_nao_derruba_a_tela(client):
+    saldo = {"tipo": "resumo", "titulo": "s", "medida": "saldo"}
+    ruim = {"tipo": "html", "titulo": "y", "codigo": "<script>"}
+    # o erro que apareceu no uso: forma de gráfico no tempo num bloco de composição, sem fonte
+    trocado = {"tipo": "composicao", "titulo": "g", "forma": "empilhadas"}
+    abas = {"tipo": "abas", "titulo": "a", "abas": [{"titulo": "1", "blocos": [ruim, saldo]}]}
+    usar_ia({"titulo": "x", "blocos": [saldo, trocado, ruim, abas]})
+    tela = criar(client, "detalhes").json()
+    assert [b["tipo"] for b in tela["blocos"]] == ["resumo", "colunas", "abas"]
+    assert tela["blocos"][1]["forma"] == "empilhadas"
+    assert [b["tipo"] for b in tela["blocos"][2]["abas"][0]["blocos"]] == ["resumo"]
+    assert tela["aviso"]
+    assert "script" not in str(tela)
+
+
+def test_gemini_tenta_de_novo_quando_sobrecarregado(client, monkeypatch):
+    monkeypatch.setattr("app.services.ai.gemini_provider.ESPERA", 0)
+
+    class Sobrecarregado(ClienteFalso):
+        chamadas = 0
+
+        def create(self, **enviado):
+            self.chamadas += 1
+            if self.chamadas < 3:
+                erro = RuntimeError("high demand")
+                erro.status_code = 503
+                raise erro
+            return super().create(**enviado)
+
+    cliente = Sobrecarregado(
+        '{"titulo": "x", "blocos": [{"tipo": "resumo", "titulo": "s", "medida": "saldo"}]}'
+    )
+    usar_gemini(cliente)
+    assert criar(client, "meu saldo").status_code == 201
+    assert cliente.chamadas == 3
 

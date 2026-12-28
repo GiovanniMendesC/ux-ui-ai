@@ -90,6 +90,20 @@ class MockProvider(AIProvider):
         aberta = contexto.get("tela_aberta")
         if aberta and (contexto.get("modo") == "editar" or tem("essa tela", "esta tela")):
             blocos = aberta["blocos"] + blocos
+        aparencia = {}
+        if tem("compact", "pequen"):
+            aparencia["tamanho"] = "compacto"
+        if tem("grande"):
+            aparencia["tamanho"] = "grande"
+        if tem("lado a lado", "do lado"):
+            aparencia["largura"] = "metade"
+        cor = next((c for c in ("roxo", "rosa", "verde", "neutro") if c in texto), None)
+        if cor:
+            aparencia["cor"] = cor
+        blocos = [b | aparencia for b in blocos]
+        if tem("carrossel"):
+            blocos = [b | {"estilo": "carrossel"} if b["tipo"] == "lista" else b for b in blocos]
+
         if tem("abas") and len(blocos) > 1:
             abas = [{"titulo": b["titulo"][:24], "blocos": [b]} for b in blocos[:4]]
             blocos = [{"tipo": "abas", "titulo": "Seções", "abas": abas}]

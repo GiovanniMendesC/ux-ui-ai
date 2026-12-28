@@ -5,6 +5,7 @@ Só saem daqui o pedido digitado e a estrutura permitida ao usuário, nunca os v
 
 import json
 import logging
+import time
 
 from google import genai
 from google.genai import types
@@ -14,6 +15,8 @@ from app.services.ai.base import AIProvider, IAIndisponivel, PedidoNaoEntendido
 from app.services.tela_spec import TelaSpec
 
 logger = logging.getLogger(__name__)
+TENTATIVAS = 4
+ESPERA = 2  # segundos, crescendo a cada tentativa
 
 INSTRUCOES = """\
 Você monta telas de um aplicativo bancário a partir do pedido do cliente.
@@ -28,7 +31,7 @@ Blocos disponíveis:
   investimentos renderam (só se o contexto tiver investimentos); deixe o filtro sem sentido.
 - por_categoria: barras com o gasto de cada categoria.
 - colunas: gráfico do total por semana (evolução no tempo). forma "colunas", "linha", "area" ou
-  "empilhadas" (cada coluna dividida por categoria). agrupar "semana" ou "mes"; para períodos
+  "empilhadas" (cada coluna dividida por categoria; essas formas só existem aqui). agrupar "semana" ou "mes"; para períodos
   longos ou comparação entre meses, use "mes".
   "dados" diz o que é somado: "movimentacoes" (gastos, ou o sentido do filtro),
   "entradas_saidas" (ganhos e gastos lado a lado) ou "rendimentos" (quanto os investimentos
@@ -37,10 +40,34 @@ Blocos disponíveis:
   (quanto foi gasto em cada cartão) ou "investimentos".
   forma "barra", "pizza" ou "rosca".
 - atalho: botão para "extrato", "transferir" (inclui Pix), "boleto", "cartoes" ou
-  "investimentos".
+  "investimentos". O título diz para onde o botão leva (ex.: "Fazer um Pix").
 - abas: divide o conteúdo em 2 a 4 abas, cada uma com "titulo" curto e de 1 a 6 blocos dos tipos
   acima. Use quando o pedido falar em abas, ou quando a tela juntar assuntos diferentes e ficaria
   longa demais. Não existe aba dentro de aba.
+
+Aparência (em qualquer bloco, menos "abas"). Só escreva o que fugir do padrão, mas quando o
+pedido falar de tamanho, cor, destaque ou posição, você PRECISA escrever os campos. Exemplo para
+"saldo grande e verde, e os dois gráficos lado a lado":
+{"titulo": "Visão geral", "blocos": [
+ {"tipo": "resumo", "titulo": "Saldo", "medida": "saldo", "tamanho": "grande", "cor": "verde"},
+ {"tipo": "composicao", "titulo": "Gastos", "fonte": "gastos", "forma": "pizza",
+  "largura": "metade"},
+ {"tipo": "composicao", "titulo": "Investimentos", "fonte": "investimentos", "forma": "pizza",
+  "largura": "metade"}]}
+"Em destaque" é "efeito": "brilho". "Pequeno" é "tamanho": "compacto".
+- "largura": "inteira" (padrão) ou "metade". Dois blocos "metade" seguidos ficam lado a lado;
+  use em pares. Listas ocupam sempre a largura inteira.
+- "tamanho": "compacto", "normal" ou "grande".
+- "cor" do cartão: "padrao", "roxo", "rosa", "verde" ou "neutro". Não há outras cores; se pedirem
+  uma, use a mais próxima e avise. As cores dos gráficos não mudam.
+- "efeito": "vidro" (padrão), "brilho" (destaque luminoso) ou "nenhum" (sem cartão).
+- "subtitulo": frase curta de apoio. Nunca escreva valores ou números em títulos e subtítulos:
+  você não vê os dados.
+- "estilo" das listas: "detalhada", "compacta" (uma linha por item) ou "carrossel" (desliza para
+  o lado; bom para cartões e investimentos).
+  Para cartões "um do lado do outro", o carrossel atende: não avise nada.
+Use esses recursos para organizar: o mais importante maior ou com destaque, números relacionados
+lado a lado. Não exagere: no máximo duas cores além do padrão.
 
 Tela aberta: "tela_aberta" no contexto descreve o que o cliente está vendo ao fazer o pedido.
 Se ele disser "essa tela", "aqui", "isso" ou pedir uma mudança, parta dela e mantenha o que não
@@ -87,12 +114,26 @@ Regras:
 """
 
 
+# A IA preenche os campos na ordem do esquema e costuma ignorar um opcional que venha antes de
+# ela decidir o principal. Por isso: obrigatórios, depois opcionais e, no fim, a aparência.
+APARENCIA = ("subtitulo", "largura", "tamanho", "cor", "efeito")
+
+
+def _ordenar(propriedades: dict, obrigatorios: list) -> dict:
+    def posicao(par):
+        return (par[0] in APARENCIA, par[0] not in obrigatorios)
+
+    return dict(sorted(propriedades.items(), key=posicao))
+
+
 def _esquema(no):
     """Ajusta o esquema do TelaSpec ao que a API do Gemini entende."""
     if isinstance(no, list):
         return [_esquema(item) for item in no]
     if not isinstance(no, dict):
         return no
+    if "properties" in no:
+        no = no | {"properties": _ordenar(no["properties"], no.get("required", []))}
     return {
         ("anyOf" if chave == "oneOf" else chave): _esquema(valor)
         for chave, valor in no.items()
@@ -112,30 +153,41 @@ class GeminiProvider(AIProvider):
             raise IAIndisponivel("Falta a GEMINI_API_KEY em backend/.env")
         self.cliente = genai.Client(
             api_key=settings.gemini_api_key.get_secret_value(),
-            # sem repetir sozinho: com alguém esperando na tela, é melhor falhar logo
+            # a biblioteca não repete sozinha: quem decide quando repetir é _consultar
             http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)),
         )
 
+    def _consultar(self, entrada: str):
+        for tentativa in range(1, TENTATIVAS + 1):
+            try:
+                return self.cliente.interactions.create(
+                    model=settings.gemini_model,
+                    system_instruction=INSTRUCOES,
+                    input=entrada,
+                    response_format={
+                        "type": "text",
+                        "mime_type": "application/json",
+                        "schema": _esquema(TelaSpec.model_json_schema()),
+                    },
+                    store=False,
+                    timeout=30,
+                )
+            except Exception as erro:  # rede, cota, chave: o usuário só precisa saber que falhou
+                logger.warning("Falha na API do Gemini: %s", erro)
+                situacao = getattr(erro, "status_code", None)
+                # 503 é o Google sobrecarregado: responde na hora e costuma passar em segundos
+                if situacao == 503 and tentativa < TENTATIVAS:
+                    time.sleep(ESPERA * tentativa)
+                    continue
+                if situacao == 429:
+                    raise IAIndisponivel(
+                        "Limite de uso da IA atingido. Tente em instantes."
+                    ) from erro
+                raise IAIndisponivel("A IA não respondeu. Tente de novo.") from erro
+
     def gerar_tela(self, pedido: str, contexto: dict) -> dict:
         entrada = json.dumps({"contexto": contexto, "pedido": pedido}, ensure_ascii=False)
-        try:
-            resposta = self.cliente.interactions.create(
-                model=settings.gemini_model,
-                system_instruction=INSTRUCOES,
-                input=entrada,
-                response_format={
-                    "type": "text",
-                    "mime_type": "application/json",
-                    "schema": _esquema(TelaSpec.model_json_schema()),
-                },
-                store=False,
-                timeout=30,
-            )
-        except Exception as erro:  # rede, cota, chave: o usuário só precisa saber que falhou
-            logger.warning("Falha na API do Gemini: %s", erro)
-            if getattr(erro, "status_code", None) == 429:
-                raise IAIndisponivel("Limite de uso da IA atingido. Tente em instantes.") from erro
-            raise IAIndisponivel("A IA não respondeu. Tente de novo.") from erro
+        resposta = self._consultar(entrada)
 
         try:
             tela = json.loads(resposta.output_text)

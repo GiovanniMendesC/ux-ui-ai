@@ -282,6 +282,20 @@ def _extrato_por_mes(
     return grupos
 
 
+def _aparencia(bloco: spec.Visual) -> dict:
+    largura = bloco.largura
+    # Lista e número grande não cabem em meia tela.
+    if isinstance(bloco, spec.Lista) or (isinstance(bloco, spec.Resumo) and bloco.tamanho == "grande"):
+        largura = "inteira"
+    return {
+        "subtitulo": bloco.subtitulo,
+        "largura": largura,
+        "tamanho": bloco.tamanho,
+        "cor": bloco.cor,
+        "efeito": bloco.efeito,
+    }
+
+
 def montar(sessao: Session, usuario: Usuario, conta: Conta, pedidos: list) -> list[dict]:
     """Preenche os blocos com dados atuais, sempre filtrados pelas permissões."""
     blocos = []
@@ -297,7 +311,9 @@ def montar(sessao: Session, usuario: Usuario, conta: Conta, pedidos: list) -> li
             continue
         if not permitido(usuario, bloco):  # a permissão pode ter mudado desde a criação
             continue
-        saida = {"tipo": bloco.tipo, "titulo": bloco.titulo}
+        saida = {"tipo": bloco.tipo, "titulo": bloco.titulo} | _aparencia(bloco)
+        if isinstance(bloco, spec.Lista):
+            saida["estilo"] = bloco.estilo
         if isinstance(bloco, spec.Atalho):
             saida["destino"] = bloco.destino
         elif isinstance(bloco, spec.Resumo):
