@@ -1,5 +1,4 @@
 import { LinearGradient } from 'expo-linear-gradient'
-import { usePathname } from 'expo-router'
 import { useCallback, useEffect, useState, type ComponentRef, type RefObject } from 'react'
 import { BackHandler, Platform, Pressable, StyleSheet, View } from 'react-native'
 import {
@@ -22,13 +21,10 @@ const BOTAO = 48
 // Com 'reduzir movimento' ligado, o mesmo tempo vira só um esmaecimento, sem a bola.
 // Começa e termina devagar, para dar tempo de ver a bola crescer.
 const CURVA = Easing.bezier(0.65, 0, 0.35, 1)
-// Nas telas que movem dinheiro o botão sai da frente, para evitar toques por engano.
-const SEM_BOTAO = ['/transferir', '/boleto']
 
 /** Botão flutuante que abre a IA em tela cheia. */
 export function AcaoIA({ alvo }: { alvo: RefObject<ComponentRef<typeof View> | null> }) {
   const { usuario } = useSessao()
-  const rota = usePathname()
   const margens = useSafeAreaInsets()
   // Em desenvolvimento a animação sempre roda; na versão final, respeita "reduzir movimento".
   const semMovimento = useReducedMotion() && !__DEV__
@@ -79,7 +75,7 @@ export function AcaoIA({ alvo }: { alvo: RefObject<ComponentRef<typeof View> | n
       pointerEvents="box-none"
       onLayout={(e) => setArea(e.nativeEvent.layout)}
     >
-      {area.width > 0 && !SEM_BOTAO.includes(rota) && (
+      {area.width > 0 && (
         <Pressable
           role="button"
           aria-label="Criar tela com IA"
