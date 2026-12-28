@@ -34,9 +34,11 @@ export function CartaoBanco({ final, titular, bloqueado }: Props) {
 const estilos = StyleSheet.create({
   cartao: {
     width: '100%',
+    maxWidth: 300,
+    alignSelf: 'center',
     aspectRatio: 1.586, // proporção de um cartão real
     borderRadius: raio,
-    padding: espaco.g,
+    padding: espaco.m,
     justifyContent: 'space-between',
     borderWidth: 1.5,
     borderColor: 'rgba(255, 255, 255, 0.3)',

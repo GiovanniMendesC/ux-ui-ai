@@ -30,6 +30,8 @@ export default function Layout() {
             <Stack.Screen name="transferir" options={{ title: 'Transferir (Pix)' }} />
             <Stack.Screen name="boleto" options={{ title: 'Pagar boleto' }} />
             <Stack.Screen name="cartoes" options={{ title: 'Cartões' }} />
+            <Stack.Screen name="investimentos" options={{ title: 'Investimentos' }} />
+            <Stack.Screen name="mais" options={{ title: 'Todas as telas' }} />
             <Stack.Screen name="tela/[id]" options={{ title: 'Minha tela' }} />
           </Stack>
         </BlurTargetView>

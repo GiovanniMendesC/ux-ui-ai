@@ -30,5 +30,6 @@ export async function api<T>(caminho: string, usuarioId?: number, corpo?: unknow
     const erro = await resposta.json().catch(() => null)
     throw new Error(typeof erro?.detail === 'string' ? erro.detail : `Erro ${resposta.status}`)
   }
+  if (resposta.status === 204) return undefined as T // sem conteúdo (ex.: avaliação)
   return (await resposta.json()) as T
 }

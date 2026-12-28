@@ -1,8 +1,9 @@
-import { useLocalSearchParams } from 'expo-router'
+import { router, useLocalSearchParams, type Href } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { BlocoTela } from '@/components/bloco-tela'
 import { Botao } from '@/components/botao'
+import { GerenciarTela } from '@/components/gerenciar-tela'
 import { Cartao } from '@/components/cartao'
 import { Tela } from '@/components/tela'
 import { espaco } from '@/components/tema'
@@ -40,6 +41,11 @@ export default function TelaDoUsuario() {
           {dados.provider === 'mock' && (
             <Texto variante="suave">Gerada por IA simulada (palavras-chave).</Texto>
           )}
+          {dados.aviso ? (
+            <Cartao>
+              <Texto role="status">{dados.aviso}</Texto>
+            </Cartao>
+          ) : null}
           {dados.blocos.map((bloco, i) => (
             <BlocoTela key={i} bloco={bloco} usuario={usuario} />
           ))}
@@ -57,6 +63,14 @@ export default function TelaDoUsuario() {
               ))}
             </View>
           </Cartao>
+          {/* A key fecha o formulário ao passar para outra tela. */}
+          <GerenciarTela
+            key={dados.id}
+            id={dados.id}
+            usuarioId={usuario?.id}
+            aoEditar={(nova) => router.replace(`/tela/${nova}` as Href)}
+            aoExcluir={() => router.dismissTo('/mais')}
+          />
         </>
       )}
     </Tela>

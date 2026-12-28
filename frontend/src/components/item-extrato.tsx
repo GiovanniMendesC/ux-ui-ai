@@ -7,7 +7,8 @@ import { Texto } from './texto'
 
 export function ItemExtrato({ item }: { item: Item }) {
   const valor = Number(item.valor)
-  const [, mes, dia] = String(item.data).split('-')
+  // Rendimento é do mês inteiro e não tem data.
+  const [, mes, dia] = item.data ? String(item.data).split('-') : []
   const cor = valor < 0 ? cores.saida : cores.entrada
   return (
     <View style={estilos.linha}>
@@ -17,7 +18,9 @@ export function ItemExtrato({ item }: { item: Item }) {
       <View style={estilos.descricao}>
         <Texto>{item.descricao}</Texto>
         <Texto variante="suave">
-          {dia}/{mes} · {item.categoria}
+          {dia ? `${dia}/${mes} · ` : ''}
+          {item.categoria}
+          {item.cartao ? ` · cartão ${item.cartao}` : ''}
         </Texto>
       </View>
       {/* O sinal acompanha a cor, para não depender só dela. */}

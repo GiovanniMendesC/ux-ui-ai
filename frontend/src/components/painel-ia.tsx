@@ -1,9 +1,9 @@
-import { router, type Href } from 'expo-router'
+import { router, usePathname, type Href } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { api, type Usuario } from '@/lib/api'
-import type { ResumoTela, TelaGerada } from '@/lib/telas'
+import { telaAberta, type ResumoTela, type TelaGerada } from '@/lib/telas'
 import { Botao } from './botao'
 import { BotaoIA } from './botao-ia'
 import { Campo } from './campo'
@@ -15,6 +15,8 @@ const EXEMPLOS = [
   'Quanto gastei com mercado este mês?',
   'Quero ver meus gastos do mês',
   'Meu saldo e um atalho para Pix',
+  'Compare meus gastos mês a mês',
+  'Quanto gastei em cada cartão?',
 ]
 
 /** Conteúdo da sobreposição: pedir uma tela nova ou abrir uma salva. */
@@ -24,6 +26,7 @@ export function PainelIA({ usuario, fechar }: { usuario: Usuario; fechar: () => 
   const [pedido, setPedido] = useState('')
   const [gerando, setGerando] = useState(false)
   const [erro, setErro] = useState('')
+  const caminho = usePathname()
 
   useEffect(() => {
     api<ResumoTela[]>('/telas', usuario.id)
@@ -45,7 +48,12 @@ export function PainelIA({ usuario, fechar }: { usuario: Usuario; fechar: () => 
     setErro('')
     setGerando(true)
     try {
-      const tela = await api<TelaGerada>('/telas', usuario.id, { pedido }, 'POST')
+      const tela = await api<TelaGerada>(
+        '/telas',
+        usuario.id,
+        { pedido, tela_aberta: telaAberta(caminho) },
+        'POST',
+      )
       abrir(tela.id)
     } catch (e) {
       setErro((e as Error).message)
@@ -76,6 +84,9 @@ export function PainelIA({ usuario, fechar }: { usuario: Usuario; fechar: () => 
             onSubmitEditing={gerar}
             maxLength={300}
           />
+          <Texto variante="suave">
+            A IA sabe qual tela está aberta: dá para pedir “faz uma versão melhor dessa tela”.
+          </Texto>
           {EXEMPLOS.map((exemplo) => (
             <Pressable key={exemplo} role="button" onPress={() => setPedido(exemplo)}>
               <Texto variante="suave">“{exemplo}”</Texto>

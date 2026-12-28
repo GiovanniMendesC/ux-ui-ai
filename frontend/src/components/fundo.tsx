@@ -1,9 +1,13 @@
 import { LinearGradient } from 'expo-linear-gradient'
+import { useId } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Svg, { Circle, Defs, RadialGradient, Stop } from 'react-native-svg'
 import { cores } from './tema'
 
-function Brilho({ id, cor }: { id: string; cor: string }) {
+function Brilho({ cor }: { cor: string }) {
+  // Um id por tela: na web as telas anteriores continuam na página, escondidas, e um id
+  // repetido faria o brilho apontar para o gradiente de uma delas e sumir.
+  const id = `brilho${useId().replace(/\W/g, '')}`
   return (
     <Svg width={380} height={380}>
       <Defs>
@@ -23,10 +27,10 @@ export function Fundo() {
     <View style={[StyleSheet.absoluteFill, estilos.recorte]} pointerEvents="none">
       <LinearGradient colors={[cores.fundoTopo, cores.fundo]} style={StyleSheet.absoluteFill} />
       <View style={estilos.alto}>
-        <Brilho id="brilho-alto" cor={cores.destaque} />
+        <Brilho cor={cores.destaque} />
       </View>
       <View style={estilos.baixo}>
-        <Brilho id="brilho-baixo" cor={cores.primaria} />
+        <Brilho cor={cores.primaria} />
       </View>
     </View>
   )

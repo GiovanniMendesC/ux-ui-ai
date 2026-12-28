@@ -8,6 +8,8 @@ const DESENHOS = {
   transferir: 'M4 8h14l-4-4 M20 16H6l4 4',
   boleto: 'M4 5v14 M8 5v14 M11 5v14 M15 5v14 M17 5v14 M20 5v14',
   cartao: 'M3 6h18v12H3z M3 10h18 M7 15h4',
+  investimentos: 'M4 20h16 M5 16l5-5 3 3 6-7 M14 7h5v5',
+  mais: 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
   criar: 'M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z M19 17v4 M17 19h4',
   fechar: 'M6 6l12 12 M18 6L6 18',
   // Categorias do extrato
@@ -30,6 +32,7 @@ const CATEGORIAS: Record<string, NomeIcone> = {
   Lazer: 'lazer',
   Transferência: 'transferir',
   Alimentação: 'alimentacao',
+  Investimentos: 'investimentos',
 }
 
 export const iconeDaCategoria = (categoria: string): NomeIcone => CATEGORIAS[categoria] ?? 'outros'

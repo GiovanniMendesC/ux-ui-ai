@@ -13,6 +13,7 @@ const ITENS: { titulo: string; icone: NomeIcone; rota: Href; acao?: string }[] =
   { titulo: 'Extrato', icone: 'extrato', rota: '/extrato' },
   { titulo: 'Transferir', icone: 'transferir', rota: '/transferir', acao: 'transferir' },
   { titulo: 'Cartões', icone: 'cartao', rota: '/cartoes' },
+  { titulo: 'Mais', icone: 'mais', rota: '/mais' },
 ]
 
 /** Fica fora das telas, por isso não some ao navegar. */

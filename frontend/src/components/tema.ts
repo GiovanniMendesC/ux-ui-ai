@@ -18,3 +18,6 @@ export const cores = {
 
 export const espaco = { p: 8, m: 16, g: 24 }
 export const raio = 20
+
+// Cores de categorias em gráficos, validadas sobre fundo escuro (ordem fixa, sem repetir).
+export const coresGrafico = ['#3987e5', '#199e70', '#c98500', '#008300', '#9085e9', '#e66767']
