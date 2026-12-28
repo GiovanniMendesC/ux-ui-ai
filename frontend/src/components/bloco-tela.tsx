@@ -44,10 +44,7 @@ const barraFina =
     ? ({ scrollbarWidth: 'thin', scrollbarColor: 'rgba(255,255,255,0.25) transparent' } as ViewStyle)
     : undefined
 
-const ENTRADAS_E_SAIDAS = [
-  { chave: 'Entradas', cor: cores.entrada },
-  { chave: 'Saídas', cor: cores.saida },
-]
+const COR_DO_TOM = { positivo: cores.entrada, negativo: cores.saida }
 const FONTE_DO_NUMERO = { compacto: 22, normal: 30, grande: 42 }
 const ALTURA_DO_GRAFICO = { compacto: 80, normal: 120, grande: 180 }
 const RAIO_DO_DISCO = { compacto: 56, normal: 80, grande: 110 }
@@ -113,15 +110,15 @@ function BlocoTela({ bloco, usuario }: { bloco: Bloco; usuario?: Usuario }) {
             <GraficoTempo
               forma={bloco.forma}
               agrupar={bloco.agrupar}
-              series={bloco.dados === 'entradas_saidas' ? ENTRADAS_E_SAIDAS : undefined}
-              cor={bloco.dados === 'rendimentos' ? cores.entrada : cores.saida}
-              ordem={CATEGORIAS_DE_GASTO}
+              series={bloco.series?.map((s) => ({ chave: s.chave, cor: COR_DO_TOM[s.tom] }))}
+              cor={COR_DO_TOM[bloco.tom]}
+              ordem={bloco.dividir === 'categoria' ? CATEGORIAS_DE_GASTO : undefined}
               itens={bloco.itens}
               altura={ALTURA_DO_GRAFICO[tamanho]}
             />
           ) : (
             <GraficoComposicao
-              ordem={bloco.fonte === 'gastos' ? CATEGORIAS_DE_GASTO : undefined}
+              ordem={bloco.campo === 'categoria' ? CATEGORIAS_DE_GASTO : undefined}
               forma={bloco.forma}
               itens={bloco.itens}
               raio={estreito ? 56 : RAIO_DO_DISCO[tamanho]}
@@ -223,6 +220,14 @@ function Lista({ bloco, usuario }: { bloco: BlocoLista; usuario?: Usuario }) {
         ) : bloco.fonte === 'cartoes' ? (
           <Texto key={String(item.id)} variante="suave">
             Cartão final {item.final} · {item.bloqueado ? 'bloqueado' : 'ativo'}
+          </Texto>
+        ) : bloco.fonte === 'contas' ? (
+          <Texto key={String(item.id)}>
+            Agência {item.agencia} · Conta {item.numero}
+          </Texto>
+        ) : bloco.fonte === 'rendimentos' ? (
+          <Texto key={String(item.id)} variante="suave">
+            {item.investimento}: {formatar(Number(item.valor))}
           </Texto>
         ) : (
           <ItemExtrato key={String(item.id)} item={item} compacto={compacto} />

@@ -29,6 +29,9 @@ class TipoTransacao(StrEnum):
     BOLETO = "boleto"
 
 
+CATEGORIAS = ["Renda", "Contas", "Mercado", "Saúde", "Lazer", "Alimentação", "Transferência"]
+
+
 class Conta(Base):
     __tablename__ = "contas"
 
@@ -64,7 +67,7 @@ class Transacao(Base):
         "Tipo", Enum(TipoTransacao, native_enum=False, length=20), sensivel=False
     )
     descricao: Mapped[str] = campo("Descrição", String(100), sensivel=False)
-    categoria: Mapped[str] = campo("Categoria", String(30), sensivel=False)
+    categoria: Mapped[str] = campo("Categoria", String(30), sensivel=False, opcoes=CATEGORIAS)
     # negativo = saída
     valor_centavos: Mapped[int] = campo("Valor", sensivel=False, nome="valor", tipo="dinheiro")
     # Só compras no cartão preenchem; Pix, boleto e depósito não têm.
@@ -94,8 +97,8 @@ class Rendimento(Base):
     __tablename__ = "rendimentos"
     __table_args__ = (UniqueConstraint("investimento_id", "mes"),)
 
-    id: Mapped[int] = mapped_column(primary_key=True)
+    id: Mapped[int] = campo("Código", sensivel=False, primary_key=True)
     investimento_id: Mapped[int] = mapped_column(ForeignKey("investimentos.id"))
-    mes: Mapped[date]  # sempre o dia 1
-    valor_centavos: Mapped[int]
+    mes: Mapped[date] = campo("Mês", sensivel=False)  # sempre o dia 1
+    valor_centavos: Mapped[int] = campo("Rendimento", sensivel=False, nome="valor", tipo="dinheiro")
     investimento: Mapped[Investimento] = relationship()

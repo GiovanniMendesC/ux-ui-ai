@@ -1,5 +1,7 @@
+import json
 from types import SimpleNamespace
 
+import pytest
 from sqlalchemy.orm import Session
 
 from app.main import app
@@ -14,6 +16,13 @@ DEPENDENTE = {"X-Usuario-Id": "2"}
 
 def criar(client, pedido, quem=TITULAR):
     return client.post("/api/telas", json={"pedido": pedido}, headers=quem)
+
+
+def consulta(mostrar, fonte, titulo="y", **mais):
+    return {"tipo": "consulta", "titulo": titulo, "mostrar": mostrar, "fonte": fonte} | mais
+
+
+SALDO = consulta("numero", "contas", "s")
 
 
 def usar_ia(devolve):
@@ -106,16 +115,14 @@ def usar_gemini(cliente):
 
 
 def test_gemini_monta_tela(client):
-    cliente = ClienteFalso(
-        '{"titulo": "Saldo", "blocos": [{"tipo": "resumo", "titulo": "Saldo", "medida": "saldo"}]}'
-    )
+    cliente = ClienteFalso(json.dumps({"titulo": "Saldo", "blocos": [SALDO]}))
     usar_gemini(cliente)
     assert criar(client, "meu saldo").json()["blocos"][0]["valor"] == 284350
     assert cliente.enviado["store"] is False
     assert "284350" not in cliente.enviado["input"]
     assert "oneOf" not in str(cliente.enviado["response_format"])
-    campos = list(cliente.enviado["response_format"]["schema"]["$defs"]["Composicao"]["properties"])
-    assert campos.index("fonte") < campos.index("forma") < campos.index("largura")
+    campos = list(cliente.enviado["response_format"]["schema"]["$defs"]["Consulta"]["properties"])
+    assert campos.index("fonte") < campos.index("agrupar") < campos.index("largura")
 
 
 def test_gemini_respostas_ruins(client):
@@ -136,9 +143,7 @@ def test_tela_de_investimentos(client):
     assert total["valor"] == 534210 + 318745 + 194380 + 83120
     assert len(lista["itens"]) == 4
     assert criar(client, "meus investimentos", DEPENDENTE).status_code == 422
-    contexto = usar_ia({"titulo": "x", "blocos": [
-        {"tipo": "lista", "titulo": "y", "fonte": "investimentos"}
-    ]})
+    contexto = usar_ia({"titulo": "x", "blocos": [consulta("lista", "investimentos")]})
     assert criar(client, "investimentos", DEPENDENTE).status_code == 403
     assert "investimentos" not in contexto["recursos"]
 
@@ -147,16 +152,14 @@ def test_graficos(client):
     blocos = criar(client, "gráfico dos meus gastos por mês").json()["blocos"]
     por_tipo = {b["tipo"]: b for b in blocos}
     colunas, composicao = por_tipo["colunas"], por_tipo["composicao"]
-    assert composicao["fonte"] == "gastos"  # o front usa para escolher as cores
+    assert composicao["campo"] == "categoria"  # o front usa para escolher as cores
     total = sum(i["valor"] for i in composicao["itens"])
     assert colunas["agrupar"] == "mes" and len(colunas["itens"]) == 6
     assert total >= sum(i["valor"] for i in composicao["itens"][:1]) > 0
 
 
 def test_composicao_de_investimentos_exige_permissao(client):
-    usar_ia({"titulo": "x", "blocos": [
-        {"tipo": "composicao", "titulo": "y", "fonte": "investimentos"}
-    ]})
+    usar_ia({"titulo": "x", "blocos": [consulta("proporcao", "investimentos")]})
     assert criar(client, "gráfico", DEPENDENTE).status_code == 403
     assert len(criar(client, "gráfico").json()["blocos"][0]["itens"]) == 4
 
@@ -166,13 +169,15 @@ def test_formas_de_grafico(client):
     por_tipo = {b["tipo"]: b for b in blocos}
     assert por_tipo["colunas"]["forma"] == "area"
     assert por_tipo["composicao"]["forma"] == "pizza"
-    for semana in por_tipo["colunas"]["itens"]:
+    pilhas = criar(client, "gráfico empilhado").json()["blocos"][0]
+    assert pilhas["dividir"] == "categoria"
+    for semana in pilhas["itens"]:
         assert semana["valor"] == sum(p["valor"] for p in semana["partes"])
 
 
 def test_gasto_por_cartao(client):
     bloco = criar(client, "quanto gastei em cada cartão").json()["blocos"][0]
-    assert bloco["fonte"] == "cartoes"
+    assert bloco["campo"] == "cartao"
     assert {i["rotulo"] for i in bloco["itens"]} == {"Cartão final 1234", "Cartão final 9012"}
     extrato = client.get("/api/transacoes", headers=TITULAR).json()["itens"]
     assert sum(i["valor"] for i in bloco["itens"]) == -sum(
@@ -181,10 +186,10 @@ def test_gasto_por_cartao(client):
 
 
 def test_aviso_do_que_ficou_de_fora(client):
-    saldo = {"tipo": "resumo", "titulo": "Saldo", "medida": "saldo"}
-    usar_ia({"titulo": "x", "aviso": "Ainda não mostro metas.", "blocos": [saldo]})
+    usar_ia({"titulo": "x", "aviso": "Ainda não mostro metas.", "blocos": [SALDO]})
     assert criar(client, "saldo e metas").json()["aviso"] == "Ainda não mostro metas."
-    usar_ia({"titulo": "x", "blocos": [saldo, {"tipo": "atalho", "titulo": "b", "destino": "boleto"}]})
+    boleto = {"tipo": "atalho", "titulo": "b", "destino": "boleto"}
+    usar_ia({"titulo": "x", "blocos": [SALDO, boleto]})
     assert "perfil" in criar(client, "pagar", DEPENDENTE).json()["aviso"]
 
 
@@ -203,7 +208,7 @@ def test_extrato_por_mes_com_rendimentos(client):
         normais = [i for i in grupo["itens"] if i["categoria"] != "Investimentos"]
         assert grupo["entradas"] == sum(i["valor"] for i in normais if i["valor"] > 0)
         assert grupo["saidas"] == -sum(i["valor"] for i in normais if i["valor"] < 0)
-    assert entradas["dados"] == "entradas_saidas"
+    assert [s["chave"] for s in entradas["series"]] == ["Entradas", "Saídas"]
     assert {p["chave"] for p in entradas["itens"][-1]["partes"]} <= {"Entradas", "Saídas"}
     # a soma dos meses é o resultado acumulado que a tela de investimentos mostra
     investimentos = client.get("/api/investimentos", headers=TITULAR).json()["itens"]
@@ -217,9 +222,8 @@ def test_rendimentos_exigem_permissao(client):
         {
             "titulo": "x",
             "blocos": [
-                {"tipo": "lista", "titulo": "y", "fonte": "transacoes",
-                 "agrupar": "mes", "rendimentos": True},
-                {"tipo": "colunas", "titulo": "z", "dados": "rendimentos"},
+                consulta("lista", "transacoes", agrupar="data", por="mes", juntar=["rendimentos"]),
+                consulta("colunas", "rendimentos", "z"),
             ],
         }
     )
@@ -270,9 +274,8 @@ def test_abas(client):
 
 
 def test_abas_respeitam_permissoes(client):
-    investido = {"tipo": "resumo", "titulo": "i", "medida": "investido"}
-    saldo = {"tipo": "resumo", "titulo": "s", "medida": "saldo"}
-    abas = [{"titulo": "a", "blocos": [saldo]}, {"titulo": "b", "blocos": [investido]}]
+    investido = consulta("numero", "investimentos", "i")
+    abas = [{"titulo": "a", "blocos": [SALDO]}, {"titulo": "b", "blocos": [investido]}]
     usar_ia({"titulo": "x", "blocos": [{"tipo": "abas", "titulo": "y", "abas": abas}]})
     tela = criar(client, "resumo", DEPENDENTE).json()
     assert [a["titulo"] for a in tela["blocos"][0]["abas"]] == ["a"]
@@ -280,7 +283,7 @@ def test_abas_respeitam_permissoes(client):
 
 
 def test_excessos_da_ia_sao_ajustados(client):
-    lista = {"tipo": "lista", "titulo": "t" * 90, "fonte": "transacoes", "limite": 100}
+    lista = consulta("lista", "transacoes", "t" * 90, limite=100)
     abas = [{"titulo": "a", "blocos": [lista] * 8}, {"titulo": "vazia", "blocos": []}]
     usar_ia({"titulo": "x", "blocos": [{"tipo": "abas", "titulo": "y", "abas": abas}] + [lista] * 12})
     resposta = criar(client, "tudo")
@@ -299,40 +302,75 @@ def test_aparencia_dos_blocos(client):
 
 def test_lista_e_numero_grande_ocupam_a_largura_toda(client):
     largo = {"largura": "metade", "tamanho": "grande"}
-    usar_ia(
-        {
-            "titulo": "x",
-            "blocos": [
-                {"tipo": "resumo", "titulo": "s", "medida": "saldo"} | largo,
-                {"tipo": "lista", "titulo": "l", "fonte": "cartoes", "largura": "metade",
-                 "estilo": "carrossel"},
-            ],
-        }
-    )
+    cartoes = consulta("lista", "cartoes", "l", largura="metade", estilo="carrossel")
+    usar_ia({"titulo": "x", "blocos": [SALDO | largo, cartoes]})
     resumo, lista = criar(client, "tela").json()["blocos"]
     assert resumo["largura"] == lista["largura"] == "inteira"
     assert lista["estilo"] == "carrossel"
 
 
 def test_cor_fora_do_tema_e_recusada(client):
-    usar_ia({"titulo": "x", "blocos": [{"tipo": "resumo", "titulo": "s", "medida": "saldo",
-                                        "cor": "#ff0000"}]})
+    usar_ia({"titulo": "x", "blocos": [SALDO | {"cor": "#ff0000"}]})
     assert criar(client, "tela").status_code == 502
 
 
 def test_bloco_com_defeito_nao_derruba_a_tela(client):
-    saldo = {"tipo": "resumo", "titulo": "s", "medida": "saldo"}
     ruim = {"tipo": "html", "titulo": "y", "codigo": "<script>"}
-    # o erro que apareceu no uso: forma de gráfico no tempo num bloco de composição, sem fonte
-    trocado = {"tipo": "composicao", "titulo": "g", "forma": "empilhadas"}
-    abas = {"tipo": "abas", "titulo": "a", "abas": [{"titulo": "1", "blocos": [ruim, saldo]}]}
-    usar_ia({"titulo": "x", "blocos": [saldo, trocado, ruim, abas]})
+    inventado = consulta("numero", "cofres")
+    abas = {"tipo": "abas", "titulo": "a", "abas": [{"titulo": "1", "blocos": [ruim, SALDO]}]}
+    usar_ia({"titulo": "x", "blocos": [SALDO, inventado, ruim, abas]})
     tela = criar(client, "detalhes").json()
-    assert [b["tipo"] for b in tela["blocos"]] == ["resumo", "colunas", "abas"]
-    assert tela["blocos"][1]["forma"] == "empilhadas"
-    assert [b["tipo"] for b in tela["blocos"][2]["abas"][0]["blocos"]] == ["resumo"]
-    assert tela["aviso"]
+    assert [b["tipo"] for b in tela["blocos"]] == ["resumo", "abas"]
+    assert [b["tipo"] for b in tela["blocos"][1]["abas"][0]["blocos"]] == ["resumo"]
+    assert "perfil" not in tela["aviso"]
     assert "script" not in str(tela)
+
+
+@pytest.mark.parametrize(
+    "bloco",
+    [
+        # o dependente vê o número da conta mascarado: não pode usá-lo para recortar
+        consulta("numero", "contas", filtros=[{"campo": "numero", "igual": "000002-0"}]),
+        consulta("barras", "contas", agrupar="numero", campo="saldo"),
+        consulta("barras", "contas", agrupar="saldo", campo="numero"),
+        # e não vê investimentos nem rendimentos
+        consulta("colunas", "rendimentos"),
+    ],
+)
+def test_campo_escondido_nao_filtra_agrupa_nem_soma(client, bloco):
+    usar_ia({"titulo": "x", "blocos": [bloco]})
+    assert criar(client, "tela", DEPENDENTE).status_code == 403
+
+
+@pytest.mark.parametrize(
+    "bloco",
+    [
+        consulta("numero", "transacoes", campo="descricao"),  # texto não se soma
+        consulta("numero", "transacoes", filtros=[{"campo": "categoria", "igual": "Viagem"}]),
+        consulta("lista", "cartoes", agrupar="data"),  # cartão não tem data
+        consulta("numero", "transacoes", filtros=[{"campo": "senha", "igual": "1"}]),
+    ],
+)
+def test_consulta_que_nao_faz_sentido_e_recusada(client, bloco):
+    usar_ia({"titulo": "x", "blocos": [bloco]})
+    assert criar(client, "tela").status_code == 502
+
+
+def test_mascarado_aparece_mascarado_na_lista(client):
+    usar_ia({"titulo": "x", "blocos": [consulta("lista", "contas")]})
+    (lista,) = criar(client, "minha conta", DEPENDENTE).json()["blocos"]
+    assert lista["itens"][0]["numero"] == "******-0"
+
+
+def test_contagem_e_filtro_por_cartao(client):
+    filtro = [{"campo": "cartao", "igual": "9012"}]
+    usar_ia({"titulo": "x", "blocos": [
+        consulta("numero", "transacoes", operacao="contagem", filtros=filtro),
+        consulta("lista", "transacoes", filtros=filtro, limite=50),
+    ]})
+    total, lista = criar(client, "cartão 9012").json()["blocos"]
+    assert total["formato"] == "numero" and total["valor"] == len(lista["itens"]) > 0
+    assert {i["cartao"] for i in lista["itens"]} == {"9012"}
 
 
 def test_gemini_tenta_de_novo_quando_sobrecarregado(client, monkeypatch):
@@ -349,9 +387,7 @@ def test_gemini_tenta_de_novo_quando_sobrecarregado(client, monkeypatch):
                 raise erro
             return super().create(**enviado)
 
-    cliente = Sobrecarregado(
-        '{"titulo": "x", "blocos": [{"tipo": "resumo", "titulo": "s", "medida": "saldo"}]}'
-    )
+    cliente = Sobrecarregado(json.dumps({"titulo": "x", "blocos": [SALDO]}))
     usar_gemini(cliente)
     assert criar(client, "meu saldo").status_code == 201
     assert cliente.chamadas == 3

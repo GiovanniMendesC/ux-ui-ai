@@ -5,7 +5,7 @@ export type { Aparencia, FormaPartes, FormaTempo, Parte, Periodo }
 
 export type Destino = 'extrato' | 'transferir' | 'boleto' | 'cartoes' | 'investimentos'
 
-export type DadosTempo = 'movimentacoes' | 'entradas_saidas' | 'rendimentos'
+export type Tom = 'positivo' | 'negativo'
 export type Grupo = {
   rotulo: string
   entradas: number
@@ -22,14 +22,22 @@ export type Bloco = { titulo: string } & Aparencia & (
   | { tipo: 'resumo'; valor: number; formato: 'dinheiro' | 'numero' }
   | {
       tipo: 'lista'
-      fonte: 'transacoes' | 'cartoes' | 'investimentos'
+      fonte: 'contas' | 'transacoes' | 'cartoes' | 'investimentos' | 'rendimentos'
       itens: Item[]
       estilo?: EstiloLista
       grupos?: Grupo[] // extrato separado por mês; nesse caso `itens` vem vazio
     }
   | { tipo: 'por_categoria'; itens: { categoria: string; valor: number }[] }
-  | { tipo: 'colunas'; forma: FormaTempo; agrupar: 'semana' | 'mes'; dados: DadosTempo; itens: Periodo[] }
-  | { tipo: 'composicao'; fonte: 'gastos' | 'cartoes' | 'investimentos'; forma: FormaPartes; itens: Parte[] }
+  | {
+      tipo: 'colunas'
+      forma: FormaTempo
+      agrupar: 'semana' | 'mes'
+      tom: Tom
+      series: { chave: string; tom: Tom }[] | null // lado a lado, como entradas e saídas
+      dividir: string | null // campo que separa as partes de cada coluna
+      itens: Periodo[]
+    }
+  | { tipo: 'composicao'; campo: string; forma: FormaPartes; itens: Parte[] }
   | { tipo: 'atalho'; destino: Destino }
 )
 

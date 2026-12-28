@@ -15,7 +15,7 @@ type Props = {
   /** Com séries, cada período vira colunas lado a lado, na mesma escala. */
   series?: Serie[]
   cor?: string
-  /** Ordem fixa das partes nas colunas empilhadas. */
+  /** Ordem fixa das partes nas colunas empilhadas. Sem ela, a alfabética. */
   ordem?: string[]
   itens: Periodo[]
   altura?: number
@@ -31,7 +31,7 @@ export function GraficoTempo({
   agrupar,
   series,
   cor = cores.saida,
-  ordem = [],
+  ordem,
   itens,
   altura: ALTURA = 120,
 }: Props) {
@@ -63,9 +63,9 @@ export function GraficoTempo({
 
   // Sempre na mesma ordem, para a mesma categoria ficar no mesmo lugar em toda coluna.
   const categorias = [...new Set(itens.flatMap((i) => i.partes.map((p) => p.chave)))].sort(
-    (a, b) => ordem.indexOf(a) - ordem.indexOf(b),
+    (a, b) => (ordem ? ordem.indexOf(a) - ordem.indexOf(b) : a.localeCompare(b, 'pt')),
   )
-  const corDaParte = (chave: string) => corNaPosicao(ordem.indexOf(chave))
+  const corDaParte = (chave: string) => corNaPosicao((ordem ?? categorias).indexOf(chave))
 
   return (
     <View style={estilos.grafico}>

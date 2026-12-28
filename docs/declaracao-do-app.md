@@ -3,10 +3,19 @@
 Cada app descreve **o que existe nele**. A biblioteca usa essa descrição para saber o que a IA
 pode montar, o que cada perfil vê e como buscar os dados.
 
-**Andamento.** Implementado (passo 2a): campos anotados, recursos, ações (só o nome) e perfis, em
-`pacotes/motor/motor_telas/declaracao.py` e `backend/app/declaracao.py`. As tabelas de acesso são
-uma cópia da declaração, refeita quando o servidor sobe. O resto deste documento ainda é desenho:
-`buscar`, rótulos das ações, `papel`, `opcoes`, as consultas e a edição por partes.
+**Andamento.** Implementados os passos 2a (declaração) e 2b (consultas). A biblioteca tem a
+declaração (`motor_telas/declaracao.py`), o formato das telas (`tela.py`), o motor de consultas com
+as permissões (`consulta.py`) e as instruções gerais da IA (`ia/instrucoes.py`). O banco está em
+`backend/app/declaracao.py`. Falta a edição por partes (2c).
+
+Os exemplos abaixo são o desenho original. O que ficou diferente:
+- O que o desenho chamava de `papel` virou opções do recurso: `essenciais`, `data`, `valor`,
+  `agrupar_padrao`, `magnitude`, `filtro_ao_somar`.
+- A consulta é plana (`agrupar`, `por`, `dividir`, `operacao`, `campo`), sem objetos aninhados, e
+  `periodo` continua com três opções fixas.
+- Ações são só o nome; os botões são `atalhos` do app.
+- O motor devolve ao front os mesmos tipos de bloco de antes (resumo, lista, colunas...). A lista
+  ainda usa componentes do banco para cada recurso.
 
 Regra: o app importa a biblioteca; a biblioteca não conhece nenhum app.
 

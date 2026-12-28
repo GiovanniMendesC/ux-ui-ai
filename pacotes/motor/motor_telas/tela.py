@@ -1,4 +1,8 @@
-"""Formato JSON das telas. É a única coisa que a IA pode produzir."""
+"""Formato JSON das telas. É a única coisa que a IA pode produzir.
+
+Nomes de recursos e campos são texto livre aqui (listas fechadas deixariam o esquema grande
+demais para a API); quem os confere é `consulta`, contra a declaração do app e as permissões.
+"""
 
 import logging
 from typing import Annotated, Literal
@@ -16,7 +20,10 @@ from pydantic import (
 
 logger = logging.getLogger(__name__)
 
-CATEGORIAS = ["Renda", "Contas", "Mercado", "Saúde", "Lazer", "Alimentação", "Transferência"]
+# Aparência: vai para o fim do esquema (ver `ia.gemini.esquema`).
+APARENCIA = ("subtitulo", "largura", "tamanho", "cor", "efeito")
+FORMAS_NO_TEMPO = ("colunas", "linha", "area", "empilhadas")
+FORMAS_DE_PARTES = ("pizza", "rosca", "proporcao")
 
 
 def _texto(maximo: int):
@@ -42,10 +49,8 @@ class Modelo(BaseModel):
 
 
 class Filtro(Modelo):
-    categoria: str | None = None
-    periodo: Literal["mes_atual", "ultimos_30_dias", "tudo"] = "tudo"
-    sentido: Literal["entrada", "saida"] | None = None
-    cartao: str | None = None  # os 4 últimos dígitos, quando o pedido os citar
+    campo: _texto(30)
+    igual: _texto(60)
 
 
 class Bloco(Modelo):
@@ -54,7 +59,7 @@ class Bloco(Modelo):
 
 class Visual(Bloco):
     """Aparência, igual em todos os blocos de conteúdo. Cor e efeito valem para o cartão do
-    bloco; as cores dos gráficos e de entrada e saída têm significado e não mudam."""
+    bloco; as cores dos gráficos têm significado e não mudam."""
 
     subtitulo: _texto(60) | None = None
     largura: Literal["inteira", "metade"] = "inteira"  # duas metades ficam lado a lado
@@ -63,58 +68,33 @@ class Visual(Bloco):
     efeito: Literal["vidro", "brilho", "nenhum"] = "vidro"
 
 
-class Resumo(Visual):
-    """Um número em destaque."""
+class Consulta(Visual):
+    """O que buscar e como mostrar."""
 
-    tipo: Literal["resumo"]
-    medida: Literal["saldo", "total", "quantidade", "investido"]
-    filtro: Filtro = Filtro()
-
-
-class Lista(Visual):
-    tipo: Literal["lista"]
-    fonte: Literal["transacoes", "cartoes", "investimentos"]
-    filtro: Filtro = Filtro()
+    tipo: Literal["consulta"]
+    mostrar: Literal[
+        "numero", "lista", "barras", "colunas", "linha", "area", "empilhadas",
+        "pizza", "rosca", "proporcao",
+    ]
+    fonte: _texto(30)
+    filtros: Annotated[list[Filtro], _ate(4)] = []
+    periodo: Literal["tudo", "mes_atual", "ultimos_30_dias"] = "tudo"
+    agrupar: _texto(30) | None = None
+    por: Literal["semana", "mes"] = "semana"  # quando agrupa por um campo de data
+    dividir: _texto(30) | None = None  # segundo agrupamento: empilhadas ou colunas lado a lado
+    operacao: Literal["soma", "contagem"] = "soma"
+    campo: _texto(30) | None = None  # o que somar
+    juntar: Annotated[list[_texto(30)], _ate(2)] = []  # só em listas separadas por mês
     limite: Annotated[int, BeforeValidator(_limite)] = Field(default=10, ge=1, le=50)
-    agrupar: Literal["mes"] | None = None  # só transações: separa o extrato por mês
-    rendimentos: bool = False  # só com agrupar: junta o rendimento dos investimentos
     estilo: Literal["detalhada", "compacta", "carrossel"] = "detalhada"
-
-
-class PorCategoria(Visual):
-    """Barras com o gasto de cada categoria."""
-
-    tipo: Literal["por_categoria"]
-    filtro: Filtro = Filtro()
-
-
-class Colunas(Visual):
-    """Gráfico do valor por semana. O nome do tipo vem da primeira forma que existiu."""
-
-    tipo: Literal["colunas"]
-    forma: Literal["colunas", "linha", "area", "empilhadas"] = "colunas"
-    agrupar: Literal["semana", "mes"] = "semana"
-    dados: Literal["movimentacoes", "entradas_saidas", "rendimentos"] = "movimentacoes"
-    filtro: Filtro = Filtro()
-
-
-class Composicao(Visual):
-    """Gráfico de quanto cada parte pesa no total."""
-
-    tipo: Literal["composicao"]
-    forma: Literal["barra", "pizza", "rosca"] = "barra"
-    fonte: Literal["gastos", "investimentos", "cartoes"]
-    filtro: Filtro = Filtro()
 
 
 class Atalho(Visual):
     tipo: Literal["atalho"]
-    destino: Literal["extrato", "transferir", "boleto", "cartoes", "investimentos"]
+    destino: _texto(30)
 
 
-BlocoSimples = Annotated[
-    Resumo | Lista | PorCategoria | Colunas | Composicao | Atalho, Field(discriminator="tipo")
-]
+BlocoSimples = Annotated[Consulta | Atalho, Field(discriminator="tipo")]
 
 
 class Aba(Modelo):
@@ -137,31 +117,14 @@ class Abas(Bloco):
         return [a for a in abas if not isinstance(a, dict) or a.get("blocos")]
 
 
-_BLOCO = TypeAdapter(
-    Annotated[
-        Resumo | Lista | PorCategoria | Colunas | Composicao | Atalho | Abas,
-        Field(discriminator="tipo"),
-    ]
-)
-
-
-def _consertar(bloco):
-    """Erros que a IA comete e têm um sentido claro."""
-    if not isinstance(bloco, dict):
-        return bloco
-    if bloco.get("tipo") == "composicao":
-        # "empilhadas", "linha" etc. são formas do gráfico no tempo, não de composição
-        if bloco.get("forma") in ("colunas", "linha", "area", "empilhadas"):
-            return {k: v for k, v in bloco.items() if k != "fonte"} | {"tipo": "colunas"}
-        return {"fonte": "gastos"} | bloco
-    return bloco
+QualquerBloco = Annotated[Consulta | Atalho | Abas, Field(discriminator="tipo")]
+_BLOCO = TypeAdapter(QualquerBloco)
 
 
 def _aproveitar(blocos: list) -> tuple[list, bool]:
-    """Conserta o que dá e separa os blocos válidos. Devolve também se algo se perdeu."""
+    """Separa os blocos válidos. Devolve também se algo se perdeu."""
     validos, perdeu = [], False
     for bloco in blocos:
-        bloco = _consertar(bloco)
         if isinstance(bloco, dict) and bloco.get("tipo") == "abas":
             abas = []
             for aba in bloco.get("abas") or []:
@@ -185,15 +148,7 @@ class TelaSpec(Modelo):
     titulo: _texto(60)
     # O que foi pedido e não dá para mostrar. Aparece no topo da tela.
     aviso: _texto(200) | None = None
-    blocos: Annotated[
-        list[
-            Annotated[
-                Resumo | Lista | PorCategoria | Colunas | Composicao | Atalho | Abas,
-                Field(discriminator="tipo"),
-            ]
-        ],
-        _ate(10),
-    ] = Field(min_length=1, max_length=10)
+    blocos: Annotated[list[QualquerBloco], _ate(10)] = Field(min_length=1, max_length=10)
 
     @model_validator(mode="before")
     @classmethod

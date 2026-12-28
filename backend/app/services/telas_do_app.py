@@ -4,8 +4,13 @@ Assim a IA entende "essa tela" também nas telas do banco. Ao mudar uma delas no
 atualize aqui.
 """
 
-_saldo = {"tipo": "resumo", "titulo": "Saldo disponível", "medida": "saldo"}
-_lancamentos = {"tipo": "lista", "titulo": "Lançamentos", "fonte": "transacoes"}
+
+def _consulta(titulo: str, mostrar: str, fonte: str, **mais) -> dict:
+    base = {"tipo": "consulta", "titulo": titulo, "mostrar": mostrar, "fonte": fonte}
+    return base | mais
+
+
+_saldo = _consulta("Saldo disponível", "numero", "contas")
 
 
 def _atalho(destino: str, titulo: str) -> dict:
@@ -25,19 +30,19 @@ TELAS_DO_APP = {
             _atalho("boleto", "Pagar"),
             _atalho("extrato", "Extrato"),
             _atalho("cartoes", "Cartões"),
-            _lancamentos | {"titulo": "Últimos lançamentos", "limite": 5},
+            _consulta("Últimos lançamentos", "lista", "transacoes", limite=5),
         ],
     ),
-    "/extrato": ("Extrato", [_lancamentos | {"limite": 50}]),
+    "/extrato": ("Extrato", [_consulta("Lançamentos", "lista", "transacoes", limite=50)]),
     "/transferir": ("Transferir (Pix)", [_atalho("transferir", "Fazer um Pix")]),
     "/boleto": ("Pagar boleto", [_atalho("boleto", "Pagar boleto")]),
-    "/cartoes": ("Cartões", [{"tipo": "lista", "titulo": "Cartões", "fonte": "cartoes"}]),
+    "/cartoes": ("Cartões", [_consulta("Cartões", "lista", "cartoes")]),
     "/investimentos": (
         "Investimentos",
         [
-            {"tipo": "resumo", "titulo": "Total investido", "medida": "investido"},
-            {"tipo": "composicao", "titulo": "Como está dividido", "fonte": "investimentos"},
-            {"tipo": "lista", "titulo": "Investimentos", "fonte": "investimentos"},
+            _consulta("Total investido", "numero", "investimentos"),
+            _consulta("Como está dividido", "proporcao", "investimentos"),
+            _consulta("Investimentos", "lista", "investimentos"),
         ],
     ),
 }

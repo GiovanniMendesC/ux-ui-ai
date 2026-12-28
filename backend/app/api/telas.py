@@ -7,13 +7,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.api.banco import conta_do_usuario, usuario_atual
+from app.api.banco import usuario_atual
 from app.database import get_session
+from app.declaracao import BANCO
 from app.models import TelaGerada, Usuario
+from motor_telas.consulta import SEM_PERMISSAO, contexto_para_ia, limpar, montar
 from motor_telas.ia.base import AIProvider, PedidoNaoEntendido
+from motor_telas.tela import TelaSpec
 from app.services.ai.factory import get_ai_provider
-from app.services.tela_spec import TelaSpec
-from app.services.telas import contexto_para_ia, limpar, montar
 from app.services.telas_do_app import TELAS_DO_APP
 
 router = APIRouter(prefix="/api/telas")
@@ -48,7 +49,6 @@ def buscar(sessao: Session, usuario: Usuario, tela_id: int) -> TelaGerada:
 
 def resposta(sessao: Session, usuario: Usuario, tela: TelaGerada) -> dict:
     definicao = TelaSpec.model_validate(tela.spec)
-    conta = conta_do_usuario(sessao, usuario)
     return {
         "id": tela.id,
         "titulo": definicao.titulo,
@@ -56,7 +56,7 @@ def resposta(sessao: Session, usuario: Usuario, tela: TelaGerada) -> dict:
         "pedido": tela.pedido,
         "provider": tela.provider,
         "gostou": tela.gostou,
-        "blocos": montar(sessao, usuario, conta, definicao.blocos),
+        "blocos": montar(BANCO, sessao, usuario, definicao.blocos),
     }
 
 
@@ -69,8 +69,9 @@ def descrever(usuario: Usuario, aberta: TelaGerada | None, rota: str | None) -> 
         definicao = TelaSpec.model_validate({"titulo": nome, "blocos": blocos})
     else:
         return None
-    blocos, _ = limpar(usuario, definicao.blocos)
-    return {"titulo": definicao.titulo, "blocos": [b.model_dump(exclude_defaults=True) | {"tipo": b.tipo} for b in blocos]}
+    blocos, _ = limpar(BANCO, usuario, definicao.blocos)
+    resumo = [b.model_dump(exclude_defaults=True) | {"tipo": b.tipo} for b in blocos]
+    return {"titulo": definicao.titulo, "blocos": resumo}
 
 
 @router.post("", status_code=201)
@@ -86,7 +87,7 @@ def criar_tela(
     if entrada.editar and not aberta:
         raise HTTPException(422, "Só dá para editar uma tela criada com IA")
 
-    contexto = contexto_para_ia(sessao, usuario)
+    contexto = contexto_para_ia(BANCO, usuario)
     rota = entrada.tela_aberta.rota if entrada.tela_aberta else None
     if descricao := descrever(usuario, aberta, rota):
         contexto["tela_aberta"] = descricao
@@ -104,12 +105,17 @@ def criar_tela(
         raise HTTPException(502, "A IA devolveu uma tela inválida") from None
 
     # Nada do que a IA devolve é confiável: blocos sem permissão são descartados.
-    definicao.blocos, retirou = limpar(usuario, definicao.blocos)
+    definicao.blocos, motivos = limpar(BANCO, usuario, definicao.blocos)
     if not definicao.blocos:
-        raise HTTPException(403, "Seu perfil não permite montar essa tela")
-    if retirou:
-        # O texto da IA pode citar o que foi retirado, então é substituído.
+        if SEM_PERMISSAO in motivos:
+            raise HTTPException(403, "Seu perfil não permite montar essa tela")
+        logger.warning("Tela recusada (%s): consultas impossíveis %s", ai.name, bruto)
+        raise HTTPException(502, "A IA devolveu uma tela inválida")
+    # O texto da IA pode citar o que foi retirado, então é substituído.
+    if SEM_PERMISSAO in motivos:
         definicao.aviso = "Parte do pedido ficou de fora porque seu perfil não tem acesso."
+    elif motivos:
+        definicao.aviso = "Uma parte da tela não pôde ser montada."
 
     tela = TelaGerada(
         usuario_id=usuario.id,

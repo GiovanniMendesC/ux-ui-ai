@@ -20,7 +20,7 @@ function fatia(inicio: number, fim: number, interno: number, RAIO: number) {
 }
 
 type Props = {
-  /** Ordem fixa das chaves, para cada uma ter sempre a mesma cor. Sem ela, vale a do id. */
+  /** Ordem fixa das chaves, para cada uma ter sempre a mesma cor. Sem ela, vale a ordem das próprias chaves. */
   ordem?: string[]
   forma?: FormaPartes
   itens: Parte[]
@@ -37,11 +37,9 @@ export function GraficoComposicao({
   estreito,
 }: Props) {
   const total = itens.reduce((soma, i) => soma + i.valor, 0) || 1
-  const ids = itens.map((i) => Number(i.chave)).sort((a, b) => a - b)
-  const cor = (item: Parte) =>
-    ordem
-      ? corNaPosicao(ordem.indexOf(String(item.chave)))
-      : corNaPosicao(ids.indexOf(Number(item.chave)))
+  const chaves =
+    ordem ?? itens.map((i) => String(i.chave)).sort((a, b) => a.localeCompare(b, 'pt', { numeric: true }))
+  const cor = (item: Parte) => corNaPosicao(chaves.indexOf(String(item.chave)))
 
   const interno = forma === 'rosca' ? RAIO * 0.6 : 0
   const fatias = itens.map((item, i) => {
