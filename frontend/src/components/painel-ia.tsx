@@ -2,14 +2,9 @@ import { router, usePathname, type Href } from 'expo-router'
 import { useEffect, useState } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { Botao, BotaoIA, Campo, espaco, Icone, Texto } from 'componentes-telas'
 import { api, type Usuario } from '@/lib/api'
 import { telaAberta, type ResumoTela, type TelaGerada } from '@/lib/telas'
-import { Botao } from './botao'
-import { BotaoIA } from './botao-ia'
-import { Campo } from './campo'
-import { Icone } from './icone'
-import { espaco } from './tema'
-import { Texto } from './texto'
 
 const EXEMPLOS = [
   'Quanto gastei com mercado este mês?',

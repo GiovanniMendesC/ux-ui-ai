@@ -1,13 +1,8 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { Botao, BotaoIA, Campo, Cartao, espaco, Texto } from 'componentes-telas'
 import { api } from '@/lib/api'
 import type { TelaGerada } from '@/lib/telas'
-import { Botao } from './botao'
-import { BotaoIA } from './botao-ia'
-import { Campo } from './campo'
-import { Cartao } from './cartao'
-import { espaco } from './tema'
-import { Texto } from './texto'
 
 type Props = {
   id: number

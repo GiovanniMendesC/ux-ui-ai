@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react'
 import { StyleSheet } from 'react-native'
-import type { Aparencia } from '@/lib/telas'
+import type { Aparencia } from './tipos'
 import { espaco, tons } from './tema'
 import { Vidro } from './vidro'
 
-/** `aparencia` é a escolhida para um bloco gerado; as telas do banco usam o padrão. */
+/** `aparencia` é a escolhida para um bloco gerado; as telas fixas do app usam o padrão. */
 export function Cartao({ children, aparencia }: { children: ReactNode; aparencia?: Aparencia }) {
   const { cor, efeito, tamanho } = aparencia ?? {}
   return (

@@ -10,12 +10,9 @@ import {
 } from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { scheduleOnRN } from 'react-native-worklets'
+import { cores, espaco, Icone, RevelarCircular, SobreposicaoIA } from 'componentes-telas'
 import { useSessao } from '@/lib/sessao'
-import { Icone } from './icone'
 import { PainelIA } from './painel-ia'
-import { RevelarCircular } from './revelar-circular'
-import { SobreposicaoIA } from './sobreposicao-ia'
-import { cores, espaco } from './tema'
 
 const BOTAO = 48
 // Com 'reduzir movimento' ligado, o mesmo tempo vira só um esmaecimento, sem a bola.

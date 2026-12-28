@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.models import NivelAcesso, Usuario
 from app.seed import popular
-from app.services.permissoes import filtrar
+from motor_telas.permissoes import filtrar
 
 TITULAR = {"X-Usuario-Id": "1"}
 DEPENDENTE = {"X-Usuario-Id": "2"}

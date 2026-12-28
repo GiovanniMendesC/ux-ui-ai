@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.api import banco, telas
-from app.services.ai.base import IAIndisponivel
+from motor_telas.ia.base import IAIndisponivel
 
 app = FastAPI(title="UX/UI AI")
 # Só aceita o front (porta 8081) no próprio computador ou na rede local.

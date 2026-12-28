@@ -17,7 +17,7 @@ from app.models import (
     Transacao,
     Usuario,
 )
-from app.services.permissoes import campos_visiveis, filtrar, pode
+from motor_telas.permissoes import campos_visiveis, filtrar, pode
 
 router = APIRouter(prefix="/api")
 

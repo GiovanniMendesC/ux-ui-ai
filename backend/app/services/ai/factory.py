@@ -1,5 +1,5 @@
 from app.config import settings
-from app.services.ai.base import AIProvider
+from motor_telas.ia.base import AIProvider
 from app.services.ai.gemini_provider import GeminiProvider
 from app.services.ai.mock_provider import MockProvider
 

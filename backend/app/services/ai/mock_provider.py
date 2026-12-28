@@ -1,6 +1,6 @@
 import unicodedata
 
-from app.services.ai.base import AIProvider, PedidoNaoEntendido
+from motor_telas.ia.base import AIProvider, PedidoNaoEntendido
 
 
 def _sem_acento(texto: str) -> str:

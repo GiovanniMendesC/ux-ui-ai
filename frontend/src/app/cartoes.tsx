@@ -1,10 +1,7 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Botao } from '@/components/botao'
+import { Botao, espaco, Tela, Texto } from 'componentes-telas'
 import { CartaoBanco } from '@/components/cartao-banco'
-import { Tela } from '@/components/tela'
-import { espaco } from '@/components/tema'
-import { Texto } from '@/components/texto'
 import { api, type Listagem } from '@/lib/api'
 import { useDados, useSessao } from '@/lib/sessao'
 

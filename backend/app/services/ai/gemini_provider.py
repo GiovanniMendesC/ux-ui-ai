@@ -1,22 +1,9 @@
-"""IA externa: API do Gemini (Google).
+"""O Gemini configurado para o banco: as instruções e o formato das telas deste app."""
 
-Só saem daqui o pedido digitado e a estrutura permitida ao usuário, nunca os valores.
-"""
-
-import json
-import logging
-import time
-
-from google import genai
-from google.genai import types
+from motor_telas.ia.gemini import GeminiProvider as GeminiGenerico
 
 from app.config import settings
-from app.services.ai.base import AIProvider, IAIndisponivel, PedidoNaoEntendido
 from app.services.tela_spec import TelaSpec
-
-logger = logging.getLogger(__name__)
-TENTATIVAS = 4
-ESPERA = 2  # segundos, crescendo a cada tentativa
 
 INSTRUCOES = """\
 Você monta telas de um aplicativo bancário a partir do pedido do cliente.
@@ -114,85 +101,10 @@ Regras:
 """
 
 
-# A IA preenche os campos na ordem do esquema e costuma ignorar um opcional que venha antes de
-# ela decidir o principal. Por isso: obrigatórios, depois opcionais e, no fim, a aparência.
-APARENCIA = ("subtitulo", "largura", "tamanho", "cor", "efeito")
-
-
-def _ordenar(propriedades: dict, obrigatorios: list) -> dict:
-    def posicao(par):
-        return (par[0] in APARENCIA, par[0] not in obrigatorios)
-
-    return dict(sorted(propriedades.items(), key=posicao))
-
-
-def _esquema(no):
-    """Ajusta o esquema do TelaSpec ao que a API do Gemini entende."""
-    if isinstance(no, list):
-        return [_esquema(item) for item in no]
-    if not isinstance(no, dict):
-        return no
-    if "properties" in no:
-        no = no | {"properties": _ordenar(no["properties"], no.get("required", []))}
-    return {
-        ("anyOf" if chave == "oneOf" else chave): _esquema(valor)
-        for chave, valor in no.items()
-        # minItems sai para a IA poder devolver lista vazia quando não entender. Os outros
-        # limites saem porque a API recusa o esquema como complexo demais; quem os confere
-        # é o TelaSpec.
-        if chave not in ("discriminator", "minItems", "maxItems", "minLength", "maxLength",
-                         "minimum", "maximum")
-    }
-
-
-class GeminiProvider(AIProvider):
-    name = "gemini"
+class GeminiProvider(GeminiGenerico):
+    instrucoes = INSTRUCOES
+    formato = TelaSpec
+    por_ultimo = ("subtitulo", "largura", "tamanho", "cor", "efeito")  # a aparência
 
     def __init__(self) -> None:
-        if not settings.gemini_api_key:
-            raise IAIndisponivel("Falta a GEMINI_API_KEY em backend/.env")
-        self.cliente = genai.Client(
-            api_key=settings.gemini_api_key.get_secret_value(),
-            # a biblioteca não repete sozinha: quem decide quando repetir é _consultar
-            http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)),
-        )
-
-    def _consultar(self, entrada: str):
-        for tentativa in range(1, TENTATIVAS + 1):
-            try:
-                return self.cliente.interactions.create(
-                    model=settings.gemini_model,
-                    system_instruction=INSTRUCOES,
-                    input=entrada,
-                    response_format={
-                        "type": "text",
-                        "mime_type": "application/json",
-                        "schema": _esquema(TelaSpec.model_json_schema()),
-                    },
-                    store=False,
-                    timeout=30,
-                )
-            except Exception as erro:  # rede, cota, chave: o usuário só precisa saber que falhou
-                logger.warning("Falha na API do Gemini: %s", erro)
-                situacao = getattr(erro, "status_code", None)
-                # 503 é o Google sobrecarregado: responde na hora e costuma passar em segundos
-                if situacao == 503 and tentativa < TENTATIVAS:
-                    time.sleep(ESPERA * tentativa)
-                    continue
-                if situacao == 429:
-                    raise IAIndisponivel(
-                        "Limite de uso da IA atingido. Tente em instantes."
-                    ) from erro
-                raise IAIndisponivel("A IA não respondeu. Tente de novo.") from erro
-
-    def gerar_tela(self, pedido: str, contexto: dict) -> dict:
-        entrada = json.dumps({"contexto": contexto, "pedido": pedido}, ensure_ascii=False)
-        resposta = self._consultar(entrada)
-
-        try:
-            tela = json.loads(resposta.output_text)
-        except (TypeError, ValueError):
-            return {}  # não passa na validação do TelaSpec
-        if isinstance(tela, dict) and tela.get("blocos") == []:
-            raise PedidoNaoEntendido(str(tela.get("aviso") or "")[:200])
-        return tela
+        super().__init__(settings.gemini_api_key, settings.gemini_model)

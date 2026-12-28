@@ -3,10 +3,9 @@ import { router, usePathname, type Href } from 'expo-router'
 import { useEffect, useState, type ComponentRef, type RefObject } from 'react'
 import { Pressable, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { cores, espaco, Icone, type NomeIcone, raio } from 'componentes-telas'
 import { api, type Listagem } from '@/lib/api'
 import { useSessao } from '@/lib/sessao'
-import { Icone, type NomeIcone } from './icone'
-import { cores, espaco, raio } from './tema'
 
 const ITENS: { titulo: string; icone: NomeIcone; rota: Href; acao?: string }[] = [
   { titulo: 'Início', icone: 'inicio', rota: '/' },

@@ -1,16 +1,9 @@
+import type { Aparencia, FormaPartes, FormaTempo, Parte, Periodo } from 'componentes-telas'
 import type { Item } from './api'
 
+export type { Aparencia, FormaPartes, FormaTempo, Parte, Periodo }
+
 export type Destino = 'extrato' | 'transferir' | 'boleto' | 'cartoes' | 'investimentos'
-
-export type Parte = { chave: string | number; rotulo: string; valor: number }
-
-export type FormaTempo = 'colunas' | 'linha' | 'area' | 'empilhadas'
-export type FormaPartes = 'barra' | 'pizza' | 'rosca'
-export type Periodo = {
-  rotulo: string
-  valor: number
-  partes: { chave: string; valor: number }[]
-}
 
 export type DadosTempo = 'movimentacoes' | 'entradas_saidas' | 'rendimentos'
 export type Grupo = {
@@ -21,16 +14,9 @@ export type Grupo = {
   itens: Item[]
 }
 
-/** Blocos já preenchidos pelo back-end. */
-export type Aparencia = {
-  subtitulo?: string | null
-  largura?: 'inteira' | 'metade'
-  tamanho?: 'compacto' | 'normal' | 'grande'
-  cor?: 'padrao' | 'roxo' | 'rosa' | 'verde' | 'neutro'
-  efeito?: 'vidro' | 'brilho' | 'nenhum'
-}
 export type EstiloLista = 'detalhada' | 'compacta' | 'carrossel'
 
+/** Blocos já preenchidos pelo back-end. */
 export type Bloco = { titulo: string } & Aparencia & (
   | { tipo: 'abas'; abas: { titulo: string; blocos: Bloco[] }[] }
   | { tipo: 'resumo'; valor: number; formato: 'dinheiro' | 'numero' }

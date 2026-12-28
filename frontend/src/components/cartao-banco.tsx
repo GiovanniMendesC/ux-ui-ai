@@ -1,6 +1,6 @@
 import { LinearGradient } from 'expo-linear-gradient'
 import { StyleSheet, Text, View } from 'react-native'
-import { cores, espaco, raio } from './tema'
+import { cores, espaco, raio } from 'componentes-telas'
 
 type Props = {
   final: string

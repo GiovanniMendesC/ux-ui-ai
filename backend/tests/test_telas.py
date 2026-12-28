@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.main import app
 from app.models import TelaGerada
-from app.services.ai.base import AIProvider
+from motor_telas.ia.base import AIProvider
 from app.services.ai.factory import get_ai_provider
 from app.services.ai.gemini_provider import GeminiProvider
 
@@ -336,7 +336,7 @@ def test_bloco_com_defeito_nao_derruba_a_tela(client):
 
 
 def test_gemini_tenta_de_novo_quando_sobrecarregado(client, monkeypatch):
-    monkeypatch.setattr("app.services.ai.gemini_provider.ESPERA", 0)
+    monkeypatch.setattr("motor_telas.ia.gemini.ESPERA", 0)
 
     class Sobrecarregado(ClienteFalso):
         chamadas = 0

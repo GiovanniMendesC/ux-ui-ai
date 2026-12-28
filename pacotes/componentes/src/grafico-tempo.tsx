@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { formatar } from '@/lib/dinheiro'
-import type { DadosTempo, FormaTempo, Periodo } from '@/lib/telas'
-import { corDaCategoria, ordemDaCategoria } from './cores-grafico'
+import { formatar } from './dinheiro'
+import type { FormaTempo, Periodo, Serie } from './tipos'
+import { corNaPosicao } from './cores-grafico'
 import { cores, espaco } from './tema'
 import { Texto } from './texto'
 
@@ -12,24 +12,31 @@ const FOLGA = 6 // espaço para o ponto da maior semana não ser cortado
 type Props = {
   forma: FormaTempo
   agrupar: 'semana' | 'mes'
-  dados: DadosTempo
+  /** Com séries, cada período vira colunas lado a lado, na mesma escala. */
+  series?: Serie[]
+  cor?: string
+  /** Ordem fixa das partes nas colunas empilhadas. */
+  ordem?: string[]
   itens: Periodo[]
   altura?: number
 }
 
-const LADOS = [
-  { chave: 'Entradas', cor: cores.entrada },
-  { chave: 'Saídas', cor: cores.saida },
-]
 const valorDe = (item: Periodo, chave: string) =>
   item.partes.find((p) => p.chave === chave)?.valor ?? 0
 
 /** Valor por semana ou mês: colunas, linha, área ou colunas empilhadas por categoria.
- *  Entradas e saídas são sempre duas colunas lado a lado, na mesma escala. */
-export function GraficoTempo({ forma: pedida, agrupar, dados, itens, altura: ALTURA = 120 }: Props) {
-  const lados = dados === 'entradas_saidas'
-  const forma = lados ? undefined : pedida
-  const cor = dados === 'rendimentos' ? cores.entrada : cores.saida
+ *  Com `series`, são sempre colunas lado a lado, seja qual for a forma pedida. */
+export function GraficoTempo({
+  forma: pedida,
+  agrupar,
+  series,
+  cor = cores.saida,
+  ordem = [],
+  itens,
+  altura: ALTURA = 120,
+}: Props) {
+  const lados = Boolean(series)
+  const forma = series ? undefined : pedida
   const maior = Math.max(
     ...itens.flatMap((i) => (lados ? i.partes.map((p) => p.valor) : [i.valor])),
     1,
@@ -39,14 +46,14 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens, altura: ALT
   const [escolhida, setEscolhida] = useState<number>()
   const [largura, setLargura] = useState(0)
   // Sem escolha, destaca a maior; tocar em outra semana mostra o valor dela.
-  // Em entradas e saídas o destaque é o período mais recente.
+  // Nas séries lado a lado o destaque é o período mais recente.
   const indice =
     escolhida ?? (lados ? itens.length - 1 : Math.max(0, itens.findIndex((i) => i.valor === maior)))
   const atual = itens[indice] ?? itens[0]
   const nome = (rotulo: string) => (agrupar === 'mes' ? `Mês de ${rotulo}` : `Semana de ${rotulo}`)
   const descricao = (item: Periodo) =>
     lados
-      ? LADOS.map((l) => `${l.chave.toLowerCase()} ${formatar(valorDe(item, l.chave))}`).join(', ')
+      ? series!.map((l) => `${l.chave.toLowerCase()} ${formatar(valorDe(item, l.chave))}`).join(', ')
       : formatar(item.valor)
 
   const emLinha = forma === 'linha' || forma === 'area'
@@ -56,8 +63,9 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens, altura: ALT
 
   // Sempre na mesma ordem, para a mesma categoria ficar no mesmo lugar em toda coluna.
   const categorias = [...new Set(itens.flatMap((i) => i.partes.map((p) => p.chave)))].sort(
-    (a, b) => ordemDaCategoria(a) - ordemDaCategoria(b),
+    (a, b) => ordem.indexOf(a) - ordem.indexOf(b),
   )
+  const corDaParte = (chave: string) => corNaPosicao(ordem.indexOf(chave))
 
   return (
     <View style={estilos.grafico}>
@@ -107,8 +115,7 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens, altura: ALT
               style={estilos.alvo}
             >
               <View style={[estilos.trilho, { height: ALTURA }, lados && estilos.lados]}>
-                {lados &&
-                  LADOS.map((lado) => (
+                {series?.map((lado) => (
                     <View
                       key={lado.chave}
                       style={[
@@ -147,7 +154,7 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens, altura: ALT
                       return parte ? (
                         <View
                           key={categoria}
-                          style={{ flex: parte.valor, backgroundColor: corDaCategoria(categoria) }}
+                          style={{ flex: parte.valor, backgroundColor: corDaParte(categoria) }}
                         />
                       ) : null
                     })}
@@ -162,8 +169,7 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens, altura: ALT
         </View>
       </View>
 
-      {lados &&
-        LADOS.map((lado) => (
+      {series?.map((lado) => (
           <View key={lado.chave} style={estilos.linha}>
             <View style={[estilos.marca, { backgroundColor: lado.cor }]} />
             <Texto style={estilos.nome}>{lado.chave}</Texto>
@@ -174,7 +180,7 @@ export function GraficoTempo({ forma: pedida, agrupar, dados, itens, altura: ALT
       {forma === 'empilhadas' &&
         categorias.map((categoria) => (
           <View key={categoria} style={estilos.linha}>
-            <View style={[estilos.marca, { backgroundColor: corDaCategoria(categoria) }]} />
+            <View style={[estilos.marca, { backgroundColor: corDaParte(categoria) }]} />
             <Texto style={estilos.nome}>{categoria}</Texto>
             {/* Valor da categoria na semana escolhida. */}
             <Texto>{formatar(atual.partes.find((p) => p.chave === categoria)?.valor ?? 0)}</Texto>

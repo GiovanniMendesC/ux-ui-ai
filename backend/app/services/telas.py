@@ -16,7 +16,7 @@ from app.models import (
     Usuario,
 )
 from app.services import tela_spec as spec
-from app.services.permissoes import campos_visiveis, filtrar, pode
+from motor_telas.permissoes import campos_visiveis, filtrar, pode
 
 # destino do atalho -> (recurso, ação) exigidos
 DESTINOS = {

@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "motor-telas"
+version = "0.1.0"
+description = "Parte genérica do back-end: acesso, telas salvas e IA. Não conhece nenhum app."
+requires-python = ">=3.12"
+dependencies = ["SQLAlchemy>=2.1", "google-genai>=3.12"]
+
+[tool.setuptools.packages.find]
+include = ["motor_telas*"]

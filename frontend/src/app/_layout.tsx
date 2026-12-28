@@ -3,9 +3,9 @@ import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { useRef, type ComponentRef } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { cores } from 'componentes-telas'
 import { AcaoIA } from '@/components/acao-ia'
 import { BarraNavegacao } from '@/components/barra-navegacao'
-import { cores } from '@/components/tema'
 import { ProvedorSessao } from '@/lib/sessao'
 
 export default function Layout() {

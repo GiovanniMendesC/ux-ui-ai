@@ -1,16 +1,21 @@
 import { StyleSheet, View } from 'react-native'
-import { formatar } from '@/lib/dinheiro'
-import { Icone, iconeDaCategoria } from './icone'
+import { formatar } from './dinheiro'
+import { Icone, type NomeIcone } from './icone'
 import { cores, espaco } from './tema'
 import { Texto } from './texto'
 
-export function BarrasCategoria({ itens }: { itens: { categoria: string; valor: number }[] }) {
+type Props = {
+  itens: { categoria: string; valor: number }[]
+  icone: (categoria: string) => NomeIcone
+}
+
+export function BarrasCategoria({ itens, icone }: Props) {
   const maior = Math.max(...itens.map((i) => i.valor), 1)
   return (
     <View style={estilos.lista}>
       {itens.map((item) => (
         <View key={item.categoria} style={estilos.linha}>
-          <Icone nome={iconeDaCategoria(item.categoria)} cor={cores.clara} />
+          <Icone nome={icone(item.categoria)} cor={cores.clara} />
           <View style={estilos.corpo}>
             <View style={estilos.rotulos}>
               <Texto>{item.categoria}</Texto>

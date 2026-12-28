@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native'
 import Svg, { Circle, Path } from 'react-native-svg'
-import { formatar } from '@/lib/dinheiro'
-import type { FormaPartes, Parte } from '@/lib/telas'
-import { corDaCategoria, corNaPosicao } from './cores-grafico'
+import { formatar } from './dinheiro'
+import type { FormaPartes, Parte } from './tipos'
+import { corNaPosicao } from './cores-grafico'
 import { cores, espaco } from './tema'
 import { Texto } from './texto'
 
@@ -20,7 +20,8 @@ function fatia(inicio: number, fim: number, interno: number, RAIO: number) {
 }
 
 type Props = {
-  fonte: string
+  /** Ordem fixa das chaves, para cada uma ter sempre a mesma cor. Sem ela, vale a do id. */
+  ordem?: string[]
   forma?: FormaPartes
   itens: Parte[]
   raio?: number
@@ -29,7 +30,7 @@ type Props = {
 
 /** Barra, pizza ou rosca, sempre com legenda que diz o nome, o valor e a fatia. */
 export function GraficoComposicao({
-  fonte,
+  ordem,
   forma = 'barra',
   itens,
   raio: RAIO = 80,
@@ -38,8 +39,8 @@ export function GraficoComposicao({
   const total = itens.reduce((soma, i) => soma + i.valor, 0) || 1
   const ids = itens.map((i) => Number(i.chave)).sort((a, b) => a - b)
   const cor = (item: Parte) =>
-    fonte === 'gastos'
-      ? corDaCategoria(String(item.chave))
+    ordem
+      ? corNaPosicao(ordem.indexOf(String(item.chave)))
       : corNaPosicao(ids.indexOf(Number(item.chave)))
 
   const interno = forma === 'rosca' ? RAIO * 0.6 : 0

@@ -1,9 +1,6 @@
 import { StyleSheet, View } from 'react-native'
+import { cores, espaco, formatar, Icone, Texto } from 'componentes-telas'
 import type { Item } from '@/lib/api'
-import { formatar } from '@/lib/dinheiro'
-import { Icone } from './icone'
-import { cores, espaco } from './tema'
-import { Texto } from './texto'
 
 export function ItemInvestimento({ item, compacto }: { item: Item; compacto?: boolean }) {
   const rendimento = item.aplicado != null ? Number(item.valor) - Number(item.aplicado) : undefined

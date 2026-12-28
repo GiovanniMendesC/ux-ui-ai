@@ -1,10 +1,6 @@
-import { Cartao } from '@/components/cartao'
-import { GraficoComposicao } from '@/components/grafico-composicao'
+import { Cartao, formatar, GraficoComposicao, Tela, Texto } from 'componentes-telas'
 import { ItemInvestimento } from '@/components/item-investimento'
-import { Tela } from '@/components/tela'
-import { Texto } from '@/components/texto'
 import type { Listagem } from '@/lib/api'
-import { formatar } from '@/lib/dinheiro'
 import { useDados } from '@/lib/sessao'
 
 export default function Investimentos() {
@@ -32,7 +28,6 @@ export default function Investimentos() {
           <Cartao>
             <Texto variante="titulo">Como está dividido</Texto>
             <GraficoComposicao
-              fonte="investimentos"
               itens={dados.itens.map((i) => ({
                 chave: Number(i.id),
                 rotulo: String(i.nome),

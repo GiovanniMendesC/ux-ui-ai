@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
+    "componentes-telas": "*",
     "@expo/metro-runtime": "~58.0.19",
     "expo": "~58.1.5",
     "expo-blur": "~58.0.7",

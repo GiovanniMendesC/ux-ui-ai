@@ -1,10 +1,6 @@
 import { router, type Href } from 'expo-router'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { Cartao } from '@/components/cartao'
-import { Icone, type NomeIcone } from '@/components/icone'
-import { Tela } from '@/components/tela'
-import { cores, espaco } from '@/components/tema'
-import { Texto } from '@/components/texto'
+import { Cartao, cores, espaco, Icone, type NomeIcone, Tela, Texto } from 'componentes-telas'
 import { useDados } from '@/lib/sessao'
 import type { ResumoTela } from '@/lib/telas'
 

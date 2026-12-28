@@ -1,9 +1,7 @@
 import { StyleSheet, View } from 'react-native'
+import { cores, espaco, formatar, Icone, Texto } from 'componentes-telas'
 import type { Item } from '@/lib/api'
-import { formatar } from '@/lib/dinheiro'
-import { Icone, iconeDaCategoria } from './icone'
-import { cores, espaco } from './tema'
-import { Texto } from './texto'
+import { iconeDaCategoria } from '@/lib/categorias'
 
 export function ItemExtrato({ item, compacto }: { item: Item; compacto?: boolean }) {
   const valor = Number(item.valor)

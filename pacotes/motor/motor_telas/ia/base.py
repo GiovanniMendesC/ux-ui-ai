@@ -16,7 +16,7 @@ class AIProvider(ABC):
 
     @abstractmethod
     def gerar_tela(self, pedido: str, contexto: dict) -> dict:
-        """Devolve o JSON de uma tela (ver app/services/tela_spec.py).
+        """Devolve o JSON de uma tela (no formato que o app definir).
 
         `contexto` traz só a estrutura permitida ao usuário, nunca os valores.
         """

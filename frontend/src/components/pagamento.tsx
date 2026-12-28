@@ -1,12 +1,7 @@
 import { useState } from 'react'
+import { Botao, Campo, Cartao, formatar, paraCentavos, Tela, Texto } from 'componentes-telas'
 import { api } from '@/lib/api'
-import { formatar, paraCentavos } from '@/lib/dinheiro'
 import { useSessao } from '@/lib/sessao'
-import { Botao } from './botao'
-import { Campo } from './campo'
-import { Cartao } from './cartao'
-import { Tela } from './tela'
-import { Texto } from './texto'
 
 type Props = { caminho: string; chave: string; rotulo: string; acao: string }
 

@@ -24,19 +24,6 @@ const DESENHOS = {
 
 export type NomeIcone = keyof typeof DESENHOS
 
-const CATEGORIAS: Record<string, NomeIcone> = {
-  Renda: 'renda',
-  Contas: 'contas',
-  Mercado: 'mercado',
-  Saúde: 'saude',
-  Lazer: 'lazer',
-  Transferência: 'transferir',
-  Alimentação: 'alimentacao',
-  Investimentos: 'investimentos',
-}
-
-export const iconeDaCategoria = (categoria: string): NomeIcone => CATEGORIAS[categoria] ?? 'outros'
-
 export function Icone({ nome, cor = cores.texto }: { nome: NomeIcone; cor?: string }) {
   return (
     <Svg width={24} height={24} viewBox="0 0 24 24" fill="none">

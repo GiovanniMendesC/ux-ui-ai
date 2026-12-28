@@ -1,7 +1,5 @@
-import { Cartao } from '@/components/cartao'
+import { Cartao, Tela, Texto } from 'componentes-telas'
 import { ItemExtrato } from '@/components/item-extrato'
-import { Tela } from '@/components/tela'
-import { Texto } from '@/components/texto'
 import type { Listagem } from '@/lib/api'
 import { useDados } from '@/lib/sessao'
 

@@ -3,7 +3,7 @@
 from sqlalchemy import select
 from sqlalchemy.orm import object_session
 
-from app.models import Campo, NivelAcesso, Usuario
+from motor_telas.modelos import Campo, NivelAcesso, Usuario
 
 
 def pode(usuario: Usuario, recurso: str, acao: str) -> bool:

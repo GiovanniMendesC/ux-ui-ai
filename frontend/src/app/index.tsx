@@ -1,15 +1,19 @@
 import { router, type Href } from 'expo-router'
 import { LinearGradient } from 'expo-linear-gradient'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { Atalho } from '@/components/atalho'
-import { Cartao } from '@/components/cartao'
-import type { NomeIcone } from '@/components/icone'
+import {
+  Atalho,
+  Cartao,
+  cores,
+  espaco,
+  formatar,
+  type NomeIcone,
+  raio,
+  Tela,
+  Texto,
+} from 'componentes-telas'
 import { ItemExtrato } from '@/components/item-extrato'
-import { Tela } from '@/components/tela'
-import { cores, espaco, raio } from '@/components/tema'
-import { Texto } from '@/components/texto'
 import type { Listagem } from '@/lib/api'
-import { formatar } from '@/lib/dinheiro'
 import { useDados, useSessao } from '@/lib/sessao'
 
 export default function Inicio() {

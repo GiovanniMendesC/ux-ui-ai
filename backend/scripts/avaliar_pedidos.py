@@ -13,7 +13,7 @@ from pydantic import ValidationError
 from app.api.telas import descrever
 from app.database import SessionLocal
 from app.models import Usuario
-from app.services.ai.base import IAIndisponivel, PedidoNaoEntendido
+from motor_telas.ia.base import IAIndisponivel, PedidoNaoEntendido
 from app.services.ai.factory import get_ai_provider
 from app.services.tela_spec import TelaSpec
 from app.services.telas import contexto_para_ia

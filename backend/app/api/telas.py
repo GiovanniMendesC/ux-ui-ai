@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.api.banco import conta_do_usuario, usuario_atual
 from app.database import get_session
 from app.models import TelaGerada, Usuario
-from app.services.ai.base import AIProvider, PedidoNaoEntendido
+from motor_telas.ia.base import AIProvider, PedidoNaoEntendido
 from app.services.ai.factory import get_ai_provider
 from app.services.tela_spec import TelaSpec
 from app.services.telas import contexto_para_ia, limpar, montar

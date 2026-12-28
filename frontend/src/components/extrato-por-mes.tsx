@@ -1,11 +1,8 @@
 import { useState } from 'react'
 import { Pressable, StyleSheet, View } from 'react-native'
-import { formatar } from '@/lib/dinheiro'
+import { Cartao, cores, espaco, formatar, Texto } from 'componentes-telas'
 import type { Aparencia, Grupo } from '@/lib/telas'
-import { Cartao } from './cartao'
 import { ItemExtrato } from './item-extrato'
-import { cores, espaco } from './tema'
-import { Texto } from './texto'
 
 /** Um cartão por mês, com os totais à vista. Só o mais recente começa aberto. */
 type Props = { titulo: string; grupos: Grupo[]; aparencia?: Aparencia; compacto?: boolean }
