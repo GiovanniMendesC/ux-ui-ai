@@ -12,6 +12,7 @@ from app.database import get_session
 from app.declaracao import BANCO
 from app.models import TelaGerada, Usuario
 from motor_telas.consulta import SEM_PERMISSAO, contexto_para_ia, limpar, montar
+from motor_telas.edicao import Edicao, aplicar, numerar
 from motor_telas.ia.base import AIProvider, PedidoNaoEntendido
 from motor_telas.tela import TelaSpec
 from app.services.ai.factory import get_ai_provider
@@ -64,6 +65,7 @@ def descrever(usuario: Usuario, aberta: TelaGerada | None, rota: str | None) -> 
     """Estrutura da tela aberta, só com o que o perfil pode ver. Nenhum valor."""
     if aberta:
         definicao = TelaSpec.model_validate(aberta.spec)
+        numerar(definicao.blocos)  # a edição cita os blocos pelo id
     elif rota in TELAS_DO_APP:
         nome, blocos = TELAS_DO_APP[rota]
         definicao = TelaSpec.model_validate({"titulo": nome, "blocos": blocos})
@@ -72,6 +74,20 @@ def descrever(usuario: Usuario, aberta: TelaGerada | None, rota: str | None) -> 
     blocos, _ = limpar(BANCO, usuario, definicao.blocos)
     resumo = [b.model_dump(exclude_defaults=True) | {"tipo": b.tipo} for b in blocos]
     return {"titulo": definicao.titulo, "blocos": resumo}
+
+
+def _editada(
+    ai: AIProvider, pedido: str, contexto: dict, usuario: Usuario, aberta: TelaGerada
+) -> tuple[TelaSpec, set[str]]:
+    """A IA devolve só as mudanças; o resto da tela salva não passa por ela."""
+    edicao = Edicao.model_validate(ai.editar_tela(pedido, contexto))
+    atual = TelaSpec.model_validate(aberta.spec)
+    numerar(atual.blocos)
+    nova, motivos = aplicar(BANCO, usuario, atual, edicao)
+    # Nada mudou: não vale criar uma versão igual, que ainda perderia o voto da anterior.
+    if not motivos and (nova.titulo, nova.blocos) == (atual.titulo, atual.blocos):
+        raise PedidoNaoEntendido(nova.aviso or "")
+    return nova, motivos
 
 
 @router.post("", status_code=201)
@@ -95,27 +111,30 @@ def criar_tela(
             contexto["modo"] = "editar"
 
     try:
-        bruto = ai.gerar_tela(entrada.pedido, contexto)
-        definicao = TelaSpec.model_validate(bruto)
+        if entrada.editar:
+            definicao, motivos = _editada(ai, entrada.pedido, contexto, usuario, aberta)
+        else:
+            definicao = TelaSpec.model_validate(ai.gerar_tela(entrada.pedido, contexto))
+            # Nada do que a IA devolve é confiável: blocos sem permissão são descartados.
+            definicao.blocos, motivos = limpar(BANCO, usuario, definicao.blocos)
     except PedidoNaoEntendido as erro:
         padrao = "Não entendi o pedido. Tente citar o que você quer ver."
         raise HTTPException(422, str(erro) or padrao) from None
     except ValidationError as erro:
-        logger.warning("Tela recusada (%s): %s", ai.name, erro)  # para descobrir o motivo
+        logger.warning("Resposta recusada (%s): %s", ai.name, erro)  # para descobrir o motivo
         raise HTTPException(502, "A IA devolveu uma tela inválida") from None
 
-    # Nada do que a IA devolve é confiável: blocos sem permissão são descartados.
-    definicao.blocos, motivos = limpar(BANCO, usuario, definicao.blocos)
     if not definicao.blocos:
         if SEM_PERMISSAO in motivos:
             raise HTTPException(403, "Seu perfil não permite montar essa tela")
-        logger.warning("Tela recusada (%s): consultas impossíveis %s", ai.name, bruto)
+        logger.warning("Tela recusada (%s): nenhum bloco sobrou", ai.name)
         raise HTTPException(502, "A IA devolveu uma tela inválida")
     # O texto da IA pode citar o que foi retirado, então é substituído.
     if SEM_PERMISSAO in motivos:
         definicao.aviso = "Parte do pedido ficou de fora porque seu perfil não tem acesso."
     elif motivos:
-        definicao.aviso = "Uma parte da tela não pôde ser montada."
+        definicao.aviso = "Uma parte do pedido não pôde ser feita."
+    numerar(definicao.blocos)
 
     tela = TelaGerada(
         usuario_id=usuario.id,

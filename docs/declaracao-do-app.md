@@ -3,10 +3,11 @@
 Cada app descreve **o que existe nele**. A biblioteca usa essa descrição para saber o que a IA
 pode montar, o que cada perfil vê e como buscar os dados.
 
-**Andamento.** Implementados os passos 2a (declaração) e 2b (consultas). A biblioteca tem a
+**Andamento.** Implementados os passos 2a (declaração), 2b (consultas) e 2c (edição por partes, em
+`motor_telas/edicao.py`, com as operações alterar, inserir, remover, mover e criar_abas). A biblioteca tem a
 declaração (`motor_telas/declaracao.py`), o formato das telas (`tela.py`), o motor de consultas com
 as permissões (`consulta.py`) e as instruções gerais da IA (`ia/instrucoes.py`). O banco está em
-`backend/app/declaracao.py`. Falta a edição por partes (2c).
+`backend/app/declaracao.py`.
 
 Os exemplos abaixo são o desenho original. O que ficou diferente:
 - O que o desenho chamava de `papel` virou opções do recurso: `essenciais`, `data`, `valor`,

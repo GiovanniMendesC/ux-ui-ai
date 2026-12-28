@@ -11,7 +11,9 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, SecretStr
 
+from motor_telas.edicao import Edicao
 from motor_telas.ia.base import AIProvider, IAIndisponivel, PedidoNaoEntendido
+from motor_telas.ia.instrucoes import EDICAO
 
 logger = logging.getLogger(__name__)
 TENTATIVAS = 4
@@ -67,17 +69,17 @@ class GeminiProvider(AIProvider):
             http_options=types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1)),
         )
 
-    def _consultar(self, entrada: str):
+    def _consultar(self, entrada: str, instrucoes: str, formato: type[BaseModel]):
         for tentativa in range(1, TENTATIVAS + 1):
             try:
                 return self.cliente.interactions.create(
                     model=self.modelo,
-                    system_instruction=self.instrucoes,
+                    system_instruction=instrucoes,
                     input=entrada,
                     response_format={
                         "type": "text",
                         "mime_type": "application/json",
-                        "schema": esquema(self.formato.model_json_schema(), self.por_ultimo),
+                        "schema": esquema(formato.model_json_schema(), self.por_ultimo),
                     },
                     store=False,
                     timeout=30,
@@ -95,14 +97,20 @@ class GeminiProvider(AIProvider):
                     ) from erro
                 raise IAIndisponivel("A IA não respondeu. Tente de novo.") from erro
 
-    def gerar_tela(self, pedido: str, contexto: dict) -> dict:
+    def _pedir(self, pedido: str, contexto: dict, instrucoes: str, formato, lista: str) -> dict:
         entrada = json.dumps({"contexto": contexto, "pedido": pedido}, ensure_ascii=False)
-        resposta = self._consultar(entrada)
+        resposta = self._consultar(entrada, instrucoes, formato)
 
         try:
-            tela = json.loads(resposta.output_text)
+            dados = json.loads(resposta.output_text)
         except (TypeError, ValueError):
-            return {}  # não passa na validação do TelaSpec
-        if isinstance(tela, dict) and tela.get("blocos") == []:
-            raise PedidoNaoEntendido(str(tela.get("aviso") or "")[:200])
-        return tela
+            return {}  # não passa na validação do formato
+        if isinstance(dados, dict) and dados.get(lista) == []:
+            raise PedidoNaoEntendido(str(dados.get("aviso") or "")[:200])
+        return dados
+
+    def gerar_tela(self, pedido: str, contexto: dict) -> dict:
+        return self._pedir(pedido, contexto, self.instrucoes, self.formato, "blocos")
+
+    def editar_tela(self, pedido: str, contexto: dict) -> dict:
+        return self._pedir(pedido, contexto, f"{self.instrucoes}\n{EDICAO}", Edicao, "operacoes")

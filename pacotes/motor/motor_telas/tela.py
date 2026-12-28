@@ -17,6 +17,7 @@ from pydantic import (
     field_validator,
     model_validator,
 )
+from pydantic.json_schema import SkipJsonSchema
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +55,8 @@ class Filtro(Modelo):
 
 
 class Bloco(Modelo):
+    # Identificador fixo, dado pelo servidor para a edição. Não aparece no esquema da IA.
+    id: SkipJsonSchema[str | None] = None
     titulo: _texto(60)
 
 

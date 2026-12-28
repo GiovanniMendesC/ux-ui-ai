@@ -36,6 +36,10 @@ def usar_ia(devolve):
             recebido.update(contexto)
             return devolve
 
+        def editar_tela(self, pedido, contexto):
+            recebido.update(contexto)
+            return devolve
+
     app.dependency_overrides[get_ai_provider] = IAFalsa
     return recebido
 

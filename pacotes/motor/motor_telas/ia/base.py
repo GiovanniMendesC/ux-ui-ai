@@ -20,3 +20,7 @@ class AIProvider(ABC):
 
         `contexto` traz só a estrutura permitida ao usuário, nunca os valores.
         """
+
+    @abstractmethod
+    def editar_tela(self, pedido: str, contexto: dict) -> dict:
+        """Devolve só as mudanças (formato `motor_telas.edicao.Edicao`) sobre a tela aberta."""

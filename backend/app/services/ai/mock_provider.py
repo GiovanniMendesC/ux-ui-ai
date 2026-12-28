@@ -15,6 +15,27 @@ class MockProvider(AIProvider):
 
     name = "mock"
 
+    def editar_tela(self, pedido: str, contexto: dict) -> dict:
+        """Tira, pinta ou acrescenta, conforme as palavras do pedido."""
+        texto = _sem_acento(pedido)
+        blocos = contexto["tela_aberta"]["blocos"]
+        if any(p in texto for p in ("tira", "remov", "apaga")):
+            citados = [b for b in blocos if any(
+                palavra in texto for palavra in _sem_acento(b["titulo"]).split() if len(palavra) > 3
+            )]
+            operacoes = [{"acao": "remover", "bloco": b["id"]} for b in citados]
+        elif cor := next((c for c in ("roxo", "rosa", "verde", "neutro") if c in texto), None):
+            operacoes = [
+                {"acao": "alterar", "bloco": b["id"], "mudancas": {"cor": cor}} for b in blocos
+            ]
+        else:
+            sem_tela = {k: v for k, v in contexto.items() if k not in ("tela_aberta", "modo")}
+            novos = self.gerar_tela(pedido, sem_tela)["blocos"]
+            operacoes = [{"acao": "inserir", "novo": b} for b in novos]
+        if not operacoes:
+            raise PedidoNaoEntendido
+        return {"operacoes": operacoes}
+
     def gerar_tela(self, pedido: str, contexto: dict) -> dict:
         texto = _sem_acento(pedido)
         recursos, atalhos = contexto["recursos"], contexto["atalhos"]
